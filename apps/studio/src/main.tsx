@@ -1,71 +1,60 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { invoke, isTauri } from "@tauri-apps/api/core"
-import { BrowserRouter, Link, Navigate } from 'react-router'
-import { useStudioRoute } from './navigation'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { BrowserRouter, Link, NavLink, Navigate } from 'react-router'
 import { createRoot } from 'react-dom/client'
-import type { Composition } from '@pentimento/composition'
-import { drawingLength, svg, type Path } from '@pentimento/engine'
-import { Preview } from './Preview'
-import { Gallery, Controls } from './Gallery'
+import { kinds, registry, type Kind } from '@pentimento/composition'
+import type { Path } from '@pentimento/engine'
+import { plotUrl, refineUrl, useStudioRoute, type Stage } from './navigation'
 import { useGallery } from './useGallery'
 import { useProposals, type Artwork } from './useProposals'
+import { ScanStage, Welcome, analysisDefaults } from './Scan'
+import { analyze, isTauri, saveSvg } from './desktop'
+import { pigment } from './pigment'
+import { Proposals } from './Proposals'
+import { Refine } from './Refine'
+import { Plot } from './Plot'
 import './style.css'
 
-const defaults = { scale: 1, x: 0.5, y: 0.5, smoothing: 1 }
-async function analyze(file: File, resolution: number, settings: typeof defaults, signal: AbortSignal): Promise<Artwork> {
-  if (file.size > 64 * 1024 ** 2) throw new Error('Scan exceeds 64 MiB.')
-  const bytes = await file.arrayBuffer()
-  signal.throwIfAborted()
-  const buffer = await invoke<ArrayBuffer>('analyze', bytes, {
-    headers: { 'x-settings': JSON.stringify({ resolution, ...settings }) },
-  })
-  signal.throwIfAborted()
-  const height = resolution
-  const width = Math.round(height * 210 / 297)
-  if (buffer.byteLength < width * height * 13 + 420 * 594 * 8) throw new Error('Invalid analysis data.')
-  const offset = width * height * 4
-  return {
-    image: new ImageData(new Uint8ClampedArray(buffer, 0, offset), width, height),
-    tangent: new Float32Array(buffer, offset, width * height * 2),
-    luminance: new Uint8Array(buffer, offset * 3, width * height),
-    features: new Float32Array(buffer.slice(width * height * 13)),
-  }
-}
-
-async function saveSvg(paths: Path[], config: Composition) {
-  try {
-    await invoke('save_svg', { content: svg(paths, config.paper, config.pen.width) })
-  } catch (error) {
-    window.alert('Could not save SVG. ' + String(error))
-  }
-}
+const stages: { id: Stage; name: string }[] = [
+  { id: 'scan', name: 'Scan' }, { id: 'proposals', name: 'Proposals' },
+  { id: 'refine', name: 'Refine' }, { id: 'plot', name: 'Plot' },
+]
 
 function Studio() {
-  const { entries, reset, change } = useGallery()
-  const [settings, setSettings] = useState(defaults)
+  const { entries, reset } = useGallery()
+  const [settings, setSettings] = useState(analysisDefaults)
   const [pending, setPending] = useState(false)
   const [file, setFile] = useState<File>()
-  const { selected, importing, redirect, resolution, setResolution, navigate } = useStudioRoute(!!file)
+  const { stage, selected, redirect, resolution, setResolution, navigate } = useStudioRoute(!!file)
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
   const scans = useMemo(() => new Map<number, Artwork>(), [file, settings])
   const [scan, setScan] = useState<Artwork>()
-  const current = importing ? undefined : scans.get(resolution)
+  const [lastKind, setLastKind] = useState<Kind>()
+  const current = scans.get(resolution)
+  const draft = scans.get(768)
   const results = useProposals(current, entries, selected)
-  const config = selected === null ? undefined : entries[selected].config
   const result = selected === null ? undefined : results[selected]
   const paths = result?.paths
   const [error, setError] = useState('')
-  function importFile(selected: File) {
+  const drafts = useMemo(() => new Map<string, Path[]>(), [draft])
+  if (selected === null && current === draft) results.forEach((r, i) => {
+    if (r?.paths) drafts.set(entries[i].config.generator.type, r.paths)
+  })
+  const hand = useMemo(() => draft && pigment(draft.image), [draft])
+
+  useEffect(() => { if (selected !== null) setLastKind(kinds[selected]) }, [selected])
+
+  function importFile(chosen: File) {
     reset()
-    setSettings(defaults)
+    setSettings(analysisDefaults)
     setScan(undefined)
-    setFile(selected)
-    navigate('/explore', { replace: !importing })
+    setLastKind(undefined)
+    setFile(chosen)
+    navigate('/', { replace: stage === 'scan' })
   }
 
   useEffect(() => {
-    if (!file || importing) return
+    if (!file) return
     const cached = scans.get(resolution)
     if (cached) {
       setScan(cached)
@@ -87,19 +76,25 @@ function Studio() {
         .finally(() => { if (!controller.signal.aborted) setPending(false) })
     }, 220)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [file, resolution, settings, scans, importing])
-
-  function control(key: keyof typeof defaults, label: string, min: number, max: number, step: number) {
-    return <label className="block mt-4">{label}
-      <output className="float-right font-mono">{settings[key]}</output>
-      <input type="range" aria-label={label} className="w-full" min={min} max={max} step={step} value={settings[key]}
-        onChange={event => setSettings({ ...settings, [key]: event.target.valueAsNumber })} />
-    </label>
-  }
+  }, [file, resolution, settings, scans])
 
   if (redirect) return <Navigate to={redirect} replace />
 
-  return <main className="grid min-h-screen md:grid-cols-[1fr_19rem]"
+  const failed = error || result?.error
+  const message = failed || (pending ? 'Analysing' :
+    selected !== null ? paths ? paths.length + ' paths' : 'Drawing' : '')
+  const status = <p role="status" className="status" data-error={failed ? true : undefined}>{message}</p>
+  const view = current ?? scan
+  const busy = pending || !!error
+  const ready = results.filter(r => r?.paths).length
+  const kind = selected !== null ? kinds[selected] : lastKind
+  const reachable: Record<Stage, string | null> = {
+    scan: '/', proposals: file && draft ? '/proposals' : null,
+    refine: file && kind ? refineUrl(kind) : null, plot: file && kind ? plotUrl(kind) : null,
+  }
+
+  return <div className="studio"
+    style={{ '--hand': hand?.colour, '--hand-ink': hand?.ink } as CSSProperties}
     onDragEnter={event => {
       if (!event.dataTransfer.types.includes('Files')) return
       event.preventDefault()
@@ -118,91 +113,48 @@ function Studio() {
       event.preventDefault()
       dragDepth.current = 0
       setDragging(false)
-      const scanFile = event.dataTransfer.files[0]
-      if (scanFile) importFile(scanFile)
+      const dropped = event.dataTransfer.files[0]
+      if (dropped) importFile(dropped)
     }}>
-    {dragging && <div className="pointer-events-none fixed inset-3 z-10 grid place-items-center border-2 border-dashed border-[#263f35] bg-white/85 text-xl">
-      Drop to {file ? 'replace' : 'import'} scan
-    </div>}
-    <section className="workspace">
-      {!importing && scan ? !config
-        ? <Gallery scan={current ?? scan} results={results} />
-        : <Preview config={config} scan={current ?? scan} paths={paths} /> :
-        <label className="sheet" htmlFor="scan">Drop a scan here or click to browse</label>}
-    </section>
-    <aside key={selected ?? (importing ? "import" : "explore")} className="p-6 md:h-screen overflow-auto bg-[#faf9f5]">
-      <h1 className="font-serif text-3xl mb-5"><Link to="/">Pentimento</Link></h1>
-      {importing && file && <Link className="underline" to="/explore">Resume current scan →</Link>}
-      {!importing && <nav aria-label="Studio" className="flex items-center gap-2 mb-5 text-sm">
-        <Link to="/" className="underline">Import</Link>
-        <span aria-hidden="true">/</span>
-        {selected === null ? <span aria-current="page">Explore</span> :
-          <><Link to="/explore" className="underline">Explore</Link>
-            <span aria-hidden="true">/</span><span aria-current="page">Refine</span></>}
-      </nav>}
-      {selected !== null && <Controls index={selected} />}
-      {!importing && scan && selected === null && <p>Each composition starts with a random take. Pin a favorite to keep it when you generate new variations.</p>}
-      <h2>Source</h2>
-      <label htmlFor="scan" className="block truncate cursor-pointer underline underline-offset-4">
-        {file?.name ?? 'Choose a scan'}
-      </label>
-      <input id="scan" className="sr-only" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff"
-        onChange={event => {
-          const selected = event.target.files?.[0]
-          if (selected) importFile(selected)
-          event.target.value = ''
-        }} />
-      <p className="mt-2 text-stone-600">Drop a PNG, JPEG or TIFF anywhere. Default crop is centered on portrait A4.</p>
-      <details className="mt-4">
-        <summary className="cursor-pointer">A4 crop</summary>
-        {control('scale', 'Crop scale ×', 1, 4, 0.05)}
-        {control('x', 'Left to right', 0, 1, 0.01)}
-        {control('y', 'Top to bottom', 0, 1, 0.01)}
-        <button className="underline" onClick={() => setSettings({ ...defaults, smoothing: settings.smoothing })}>Reset crop</button>
-      </details>
-      <h2>Analysis</h2>
-      {selected === null ? <p>Draft previews · 768 px</p> : <select aria-label="Analysis resolution" value={resolution} onChange={e => setResolution(+e.target.value)}>
-        <option value="768">Draft · 768 px</option>
-        <option value="1536">Interactive · 1536 px</option>
-        <option value="3072">Production · 3072 px</option>
-      </select>}
-      {control('smoothing', 'Gaussian smoothing (σ at 768 px)', 0.25, 5, 0.25)}
-      <p role="status" className="my-3">{!importing && (error || result?.error || (pending ? 'Analyzing…' :
-        selected !== null ? paths ? paths.length + ' paths' : 'Drawing…' : ''))}</p>
-      {selected !== null && config && <>
-        <h2>Output</h2>
-        {(config.generator.type === 'counterweight' || config.generator.type === 'membranes' || config.generator.type === 'moire') && <>
-          <label className="block mb-2">Drawing budget (mm)
-            <output className="float-right font-mono">{config.maxDrawingLength}</output>
-            <input type="range" className="w-full" aria-label="Drawing budget (mm)" min={200} max={25000} step={50}
-              value={config.maxDrawingLength} onChange={event => change(selected, {
-                ...config, maxDrawingLength: event.target.valueAsNumber,
-              })} />
-          </label>
-          <p className="text-xs mb-4" aria-label="Drawing length">
-            {paths ? drawingLength(paths).toFixed(1) + ' mm pen-down' : 'Measuring…'} · excludes travel
-          </p>
-        </>}
-        <label className="block mb-3">Margin (mm)
-          <output className="float-right font-mono">{config.paper.margin}</output>
-          <input type="range" className="w-full" aria-label="Margin (mm)" min={1} max={50} step={0.5}
-            value={config.paper.margin} onChange={event => change(selected, {
-              ...config, paper: { ...config.paper, margin: event.target.valueAsNumber },
-            })} />
-        </label>
-        <label className="block mb-3">Pen width (mm)
-          <output className="float-right font-mono">{config.pen.width.toFixed(2)}</output>
-          <input type="range" className="w-full" aria-label="Pen width (mm)" min={0.01} max={1} step={0.01}
-            value={config.pen.width} onChange={event => change(selected, {
-              ...config, pen: { ...config.pen, width: event.target.valueAsNumber },
-            })} />
-        </label>
-        <button className="bg-[#263f35] text-white w-full py-3 disabled:opacity-40"
-          disabled={pending || !scan || !paths?.length || !!error}
-          onClick={() => paths && saveSvg(paths, config)}>Export SVG</button>
-      </>}
-    </aside>
-  </main>
+    <header className="topbar">
+      <Link to="/" className="wordmark">Pentimento</Link>
+      <nav aria-label="Studio" className="stages">
+        {stages.map(s => {
+          const to = reachable[s.id]
+          return to ? <NavLink key={s.id} to={to} aria-current={stage === s.id ? 'page' : undefined}
+            className="stage-link">{s.name}</NavLink>
+            : <span key={s.id} className="stage-link" aria-disabled="true">{s.name}</span>
+        })}
+      </nav>
+      <div className="topbar-end">
+      <div className="authors" aria-label="Authors">
+        {file && <><span className="hand-dot" /><span className="author-file" title={file.name}>{file.name}</span></>}
+        {kind && stage !== 'scan' && stage !== 'proposals' && <><span className="plus">+</span><span className="machine-mark" />{registry[kind].name}</>}
+      </div>
+      </div>
+    </header>
+
+    <main className="stage" data-stage={stage}>
+      {!file || !view ? (file && !error
+        ? <div className="loading"><p role="status" className="mono">Analysing</p></div>
+        : <Welcome error={error} />)
+        : stage === 'scan' ? <ScanStage scan={view} config={entries[0].config} file={file.name}
+          settings={settings} setSettings={setSettings} status={status} ready={ready} total={entries.length} />
+        : stage === 'proposals' || selected === null ? <Proposals scan={view} results={results} />
+        : stage === 'refine' ? <Refine index={selected} scan={view} draft={draft} drafts={drafts} paths={paths}
+          status={status} busy={busy} resolution={resolution} setResolution={setResolution} />
+        : <Plot index={selected} scan={view} file={file.name} paths={paths} status={status} busy={busy}
+          onExport={saveSvg} />}
+    </main>
+
+    <input id="scan" className="sr-only" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff"
+      onChange={event => {
+        const chosen = event.target.files?.[0]
+        if (chosen) importFile(chosen)
+        event.target.value = ''
+      }} />
+    {dragging && <div className="drop-veil">{file ? 'Replace scan' : 'Drop scan'}</div>}
+  </div>
 }
 
 createRoot(document.getElementById('root')!).render(

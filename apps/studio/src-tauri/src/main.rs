@@ -98,10 +98,13 @@ async fn analyze(request: Request<'_>) -> Result<Response, String> {
 }
 
 #[tauri::command]
-async fn save_svg(content: String) -> Result<(), String> {
+async fn save_svg(content: String, name: Option<String>) -> Result<(), String> {
+    let name = name
+        .filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .map_or_else(|| "pentimento.svg".into(), |n| format!("{n}.svg"));
     if let Some(file) = rfd::AsyncFileDialog::new()
         .add_filter("SVG", &["svg"])
-        .set_file_name("pentimento.svg")
+        .set_file_name(&name)
         .save_file()
         .await
     {

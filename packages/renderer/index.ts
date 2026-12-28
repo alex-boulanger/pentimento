@@ -18,13 +18,11 @@ export function draw(canvas: HTMLCanvasElement, image: ImageData, paths: Path[],
 }
 
 export type Scan = { image: ImageData; tangent: Float32Array; luminance: Uint8Array }
-export const views = ['Composite', 'Scan', 'Paths', 'Luminance', 'Gradient', 'Tangent'] as const
-export type View = typeof views[number]
+export type View = 'Luminance' | 'Gradient' | 'Tangent'
 
 // Hue advances clockwise from right (red). Brightness encodes gradient strength.
 export function analysisMap(scan: Scan, view: View): ImageData {
   const { image, luminance, tangent } = scan
-  if (view === 'Scan' || view === 'Composite' || view === 'Paths') return image
   const map = new ImageData(image.width, image.height)
   const pixels = map.data
   for (let i = 0; i < luminance.length; i++) {
