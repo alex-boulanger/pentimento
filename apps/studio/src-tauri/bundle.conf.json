@@ -1,0 +1,6 @@
+{
+  "build": {
+    "beforeBuildCommand": "uv run --directory ../vision --locked --group desktop bundle.py && pnpm exec vite build"
+  },
+  "bundle": { "externalBin": ["binaries/pentimento-vision"] }
+}

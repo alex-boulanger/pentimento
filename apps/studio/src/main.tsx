@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { invoke, isTauri } from "@tauri-apps/api/core"
 import { BrowserRouter, Link, Navigate } from 'react-router'
 import { useStudioRoute } from './navigation'
 import { createRoot } from 'react-dom/client'
@@ -12,20 +13,16 @@ import './style.css'
 
 const defaults = { scale: 1, x: 0.5, y: 0.5, smoothing: 1 }
 async function analyze(file: File, resolution: number, settings: typeof defaults, signal: AbortSignal): Promise<Artwork> {
-  const query = new URLSearchParams({ resolution: String(resolution), features: 'true' })
-  for (const [key, value] of Object.entries(settings)) query.set(key, String(value))
-  const response = await fetch('/api/analyze?' + query, {
-    method: 'POST', body: file, signal,
+  if (file.size > 64 * 1024 ** 2) throw new Error('Scan exceeds 64 MiB.')
+  const bytes = await file.arrayBuffer()
+  signal.throwIfAborted()
+  const buffer = await invoke<ArrayBuffer>('analyze', bytes, {
+    headers: { 'x-settings': JSON.stringify({ resolution, ...settings }) },
   })
-  if (!response.ok) {
-    const error = await response.json().catch(() => null)
-    throw new Error(error?.detail ?? 'Check that the vision service is running.')
-  }
-  const width = Number(response.headers.get('X-Width'))
-  const height = Number(response.headers.get('X-Height'))
-  const buffer = await response.arrayBuffer()
-  if (response.headers.get('X-Layout') !== 'rgba8,tangent-xy-f32le,luma8,pigment-v1-f32le' ||
-      buffer.byteLength < width * height * 13 + 420 * 594 * 8) throw new Error('Invalid analysis data.')
+  signal.throwIfAborted()
+  const height = resolution
+  const width = Math.round(height * 210 / 297)
+  if (buffer.byteLength < width * height * 13 + 420 * 594 * 8) throw new Error('Invalid analysis data.')
   const offset = width * height * 4
   return {
     image: new ImageData(new Uint8ClampedArray(buffer, 0, offset), width, height),
@@ -35,13 +32,12 @@ async function analyze(file: File, resolution: number, settings: typeof defaults
   }
 }
 
-function download(paths: Path[], config: Composition) {
-  const content = svg(paths, config.paper, config.pen.width)
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([content], { type: 'image/svg+xml' }))
-  link.download = 'pentimento.svg'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+async function saveSvg(paths: Path[], config: Composition) {
+  try {
+    await invoke('save_svg', { content: svg(paths, config.paper, config.pen.width) })
+  } catch (error) {
+    window.alert('Could not save SVG. ' + String(error))
+  }
 }
 
 function Studio() {
@@ -87,7 +83,7 @@ function Studio() {
           scans.set(resolution, art)
           setScan(art)
         })
-        .catch(e => { if (!controller.signal.aborted) setError(e.message) })
+        .catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e)) })
         .finally(() => { if (!controller.signal.aborted) setPending(false) })
     }, 220)
     return () => { clearTimeout(timer); controller.abort() }
@@ -203,10 +199,12 @@ function Studio() {
         </label>
         <button className="bg-[#263f35] text-white w-full py-3 disabled:opacity-40"
           disabled={pending || !scan || !paths?.length || !!error}
-          onClick={() => paths && download(paths, config)}>Export SVG</button>
+          onClick={() => paths && saveSvg(paths, config)}>Export SVG</button>
       </>}
     </aside>
   </main>
 }
 
-createRoot(document.getElementById('root')!).render(<BrowserRouter><Studio /></BrowserRouter>)
+createRoot(document.getElementById('root')!).render(
+  isTauri() ? <BrowserRouter><Studio /></BrowserRouter> : <p>Open Pentimento in the desktop app.</p>
+)

@@ -1,15 +1,16 @@
 import os
-from typing import Literal
+import json
+import struct
+import sys
 
 os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "50000000")
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query, Request, Response
 
 from regions import pigment_features
 
-app = FastAPI(title="Pentimento Vision")
+MAX_BYTES = 64 * 1024**2
 
 
 def crop_a4(image: np.ndarray, scale: float, x: float, y: float) -> np.ndarray:
@@ -32,29 +33,21 @@ def fields(image: np.ndarray, sigma: float) -> tuple[np.ndarray, np.ndarray]:
     return tangent, cv2.convertScaleAbs(smooth, alpha=255)
 
 
-@app.post("/analyze")
-async def analyze(
-    request: Request,
-    resolution: Literal["768", "1536", "3072"] = "1536",
-    features: bool = False,
-    scale: float = Query(1, ge=1, le=4),
-    x: float = Query(0.5, ge=0, le=1),
-    y: float = Query(0.5, ge=0, le=1),
-    smoothing: float = Query(1, ge=0.25, le=5),
-):
-    data = bytearray()
-    async for chunk in request.stream():
-        if len(data) + len(chunk) > 64 * 1024**2:
-            raise HTTPException(413, "Scan exceeds 64 MiB.")
-        data.extend(chunk)
+def analyze(data: bytes, resolution=768, scale=1, x=0.5, y=0.5, smoothing=1):
+    if resolution not in (768, 1536, 3072) or not (
+        1 <= scale <= 4 and 0 <= x <= 1 and 0 <= y <= 1 and 0.25 <= smoothing <= 5
+    ):
+        raise ValueError("Invalid analysis settings.")
+    if len(data) > MAX_BYTES:
+        raise ValueError("Scan exceeds 64 MiB.")
     if not data.startswith((b"\x89PNG", b"\xff\xd8", b"II*\0", b"MM\0*")):
-        raise HTTPException(422, "Choose a PNG, JPEG or TIFF scan.")
+        raise ValueError("Choose a PNG, JPEG or TIFF scan.")
     try:
         image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     except cv2.error:
         image = None
     if image is None:
-        raise HTTPException(422, "Cannot decode scan. Use a valid image under 50 MP.")
+        raise ValueError("Cannot decode scan. Use a valid image under 50 MP.")
     image = crop_a4(image, scale, x, y)
     height = int(resolution)
     width = round(height * 210 / 297)
@@ -62,13 +55,30 @@ async def analyze(
     preview = cv2.resize(image, (width, height), interpolation=interpolation)
     rgba = cv2.cvtColor(preview, cv2.COLOR_BGR2RGBA)
     tangent, luminance = fields(preview, sigma=smoothing * height / 768)
-    extra = pigment_features(luminance) if features else b""
-    layout = "rgba8,tangent-xy-f32le,luma8"
-    if features:
-        layout += ",pigment-v1-f32le"
-    return Response(
-        rgba.tobytes() + tangent.tobytes() + luminance.tobytes() + extra,
-        media_type="application/octet-stream",
-        headers={"X-Width": str(width), "X-Height": str(height),
-                 "X-Layout": layout},
-    )
+    return b"".join((rgba.tobytes(), tangent.tobytes(), luminance.tobytes(), pigment_features(luminance)))
+
+
+def serve(source, sink):
+    # JSON settings line, then exactly size bytes. Negative reply lengths denote UTF-8 errors.
+    while header := source.readline():
+        settings = json.loads(header)
+        size = settings.pop("size")
+        if not 0 <= size <= MAX_BYTES:
+            raise ValueError("Invalid scan size.")
+        data = source.read(size)
+        if len(data) != size:
+            return
+        try:
+            result = analyze(data, **settings)
+            length = len(result)
+        except ValueError as error:
+            result = str(error).encode()
+            length = -len(result)
+        sink.write(struct.pack("<i", length))
+        sink.write(result)
+        sink.flush()
+        del data, result
+
+
+if __name__ == "__main__":
+    serve(sys.stdin.buffer, sys.stdout.buffer)

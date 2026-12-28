@@ -10,11 +10,12 @@
     "react": "^19",
     "react-dom": "^19",
     "react-router": "^7.18.8",
-    "zustand": "^5"
+    "zustand": "^5",
+    "@tauri-apps/api": "^2"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build"
+    "dev": "tauri dev",
+    "build": "tauri build --config src-tauri/bundle.conf.json"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",
@@ -22,6 +23,7 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^5",
     "tailwindcss": "^4",
-    "vite": "^7"
+    "vite": "^7",
+    "@tauri-apps/cli": "^2"
   }
 }
