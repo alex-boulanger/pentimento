@@ -1,0 +1,9 @@
+{
+  "name": "@pentimento/renderer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@pentimento/engine": "workspace:*"
+  },
+  "exports": "./index.ts"
+}

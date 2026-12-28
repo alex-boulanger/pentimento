@@ -1,0 +1,15 @@
+{
+  "name": "pentimento",
+  "private": true,
+  "packageManager": "pnpm@11.22.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "build": "tsc --noEmit && pnpm --filter @pentimento/studio build",
+    "test": "vitest run && uv run --directory apps/vision pytest"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  }
+}

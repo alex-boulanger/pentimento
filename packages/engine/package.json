@@ -1,0 +1,7 @@
+{
+  "name": "@pentimento/engine",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@pentimento/composition": "workspace:*" },
+  "exports": "./index.ts"
+}
