@@ -935,3 +935,18 @@ a.stage-link:hover {
     transition: none !important;
   }
 }
+
+.paper[data-landscape="true"] {
+  width: min(62cqw, 88cqh);
+}
+.plot-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.plot-stage .facts dd {
+  font-variant-numeric: tabular-nums;
+}

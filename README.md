@@ -2,7 +2,7 @@
 
 **Lines drawn by a machine, onto a painting made by hand.**
 
-Pentimento is a desktop studio for pen plotters. You paint a sheet, scan it, and import the scan. Pentimento reads the washes and proposes line drawings that answer them. You choose one, adjust it, and export an SVG for the plotter to draw back onto the same sheet.
+Pentimento is a desktop studio for pen plotters. You paint a sheet, scan it, and import the scan. Pentimento reads the washes and proposes line drawings that answer them. You choose one, adjust it, and export an SVG or LY DrawBot G-code to draw back onto the same sheet.
 
 | Proposals | Refine |
 | --- | --- |
@@ -15,14 +15,14 @@ Pentimento is a desktop studio for pen plotters. You paint a sheet, scan it, and
 - **Hand, Compare, Both and Machine** views of the same sheet.
 - **Takes:** the same scan, settings and take number always give the same drawing.
 - **Pen settings:** pen width, margin, drawing budget and maximum strokes for all eight generators. The default limits are 8 m of ink and 150 strokes.
-- **Plot check:** ink length, pen lifts and a drawing simulation.
-- **SVG export** in millimetres on A4 portrait.
+- **Plot check:** route optimization, pen-up travel, lifts, estimated time and machine simulation.
+- **Export** portrait A4 SVG or landscape A4 G-code for the [LY DrawBot setup](docs/GUIDE.md#ly-drawbot).
 
 ## What you need
 
 - macOS. Pentimento is developed on a Mac; other systems are untested.
 - A scan or photo of your sheet: PNG, JPEG or TIFF, up to 64 MiB and 50 megapixels. It is cropped to A4 portrait.
-- A pen plotter that takes SVG.
+- A plotter workflow that takes SVG, or the configured LY DrawBot with a G-code sender such as UGS.
 
 ## Run it
 
@@ -38,7 +38,7 @@ pnpm dev
 
 The studio opens in its own window. To build the app, run `pnpm build`.
 
-Before plotting on a painting, test alignment and 100% scale on a spare sheet. Registration, path optimisation and plotter control are not in this version.
+Check [alignment and scale on scrap paper](docs/GUIDE.md#ly-drawbot) before plotting on a painting. Pentimento exports files. The sender handles the plotter connection.
 
 ## More
 

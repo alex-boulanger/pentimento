@@ -4,6 +4,11 @@ Notable changes to Pentimento. The format follows [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Added
+
+- Plot route optimization, travel overlay, landscape machine preview and time estimates.
+- LY DrawBot G-code export for UGS and an A4 calibration drawing.
+
 ### Changed
 
 - Pen width, margin and drawing budget moved from Plot to Refine.

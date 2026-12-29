@@ -87,6 +87,8 @@ interface Props {
   reading?: Reading | null
   opacity?: number
   progress?: number
+  landscape?: boolean
+  overlay?: ReactNode
   tools?: ReactNode
   /** Show the millimetre scale and the plotter's drawing area. */
   measured?: boolean
@@ -111,7 +113,7 @@ function Measure({ margin }: { margin: number }) {
   </div>
 }
 
-export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, progress = 1, tools, measured, children }: Props) {
+export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, progress = 1, landscape, overlay, tools, measured, children }: Props) {
   const [camera, setCamera] = useState(fit)
   const [split, setSplit] = useState(0.5)
   const [holding, setHolding] = useState(false)
@@ -189,11 +191,12 @@ export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, 
         const { movementX, movementY } = e
         setCamera(c => ({ ...c, x: c.x + movementX, y: c.y + movementY }))
       }}>
-      <div className="paper" ref={paper} data-mode={shown}
-        style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}>
+      <div className="paper" ref={paper} data-mode={shown} data-landscape={landscape}
+        style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom}) rotate(${landscape ? -90 : 0}deg)` }}>
         <canvas ref={background} width={scan.image.width} height={scan.image.height}
           aria-label="Artwork" style={{ opacity: scanOpacity }} />
         <canvas ref={lines} aria-label="Machine lines" hidden={!showLines} style={{ clipPath: clip }} />
+        {showLines && overlay}
         {shown === 'compare' && <>
           <span className="author-tag left">Hand</span>
           <span className="author-tag right">Both</span>

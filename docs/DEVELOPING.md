@@ -27,7 +27,7 @@ The built app lands in `apps/studio/src-tauri/target/release/bundle/`.
 | Path | What it does |
 | --- | --- |
 | `apps/studio/src` | React studio: one file per step (`Scan`, `Proposals`, `Refine`, `Plot`), `Sheet` for the canvas, `desktop.ts` for the Tauri bridge |
-| `apps/studio/src-tauri` | Tauri shell: starts the vision worker and saves SVGs |
+| `apps/studio/src-tauri` | Tauri shell: starts the vision worker and saves SVG and G-code files |
 | `apps/vision` | Python and OpenCV: crop, analysis maps and pigment regions |
 | `packages/composition` | composition schema (Zod), generator registry and their controls |
 | `packages/engine` | generators and geometry, in millimetres, independent of React |
@@ -55,3 +55,12 @@ Dark, sparse, one typeface (Familjen Grotesk, in `apps/studio/src/fonts` with it
 ## Versions
 
 `VERSION` holds the version. `package.json`, `apps/studio/package.json`, `apps/studio/src-tauri/Cargo.toml` and `apps/vision/pyproject.toml` must match it; `tests/version.test.ts` checks this. Record changes in [CHANGELOG.md](../CHANGELOG.md) under **Unreleased**, then move them under the new version when it ships.
+
+## Plot export verification
+
+The engine builds one plot job for both exports and playback. The desktop app has no vpype runtime dependency. The calibration test compares native output with the standard LY DrawBot fixture generated using vpype 1.15.0 and vpype-gcode 0.13.0. With the sibling pen-plotter checkout and its environment installed, verify the reference from the repository root.
+
+```sh
+../pen-plotter/.venv/bin/vpype -c ../pen-plotter/calibration/ly_drawbot.toml \
+  read docs/calibration/a4.svg pagerotate -o landscape gwrite - | diff -u docs/calibration/a4.gcode -
+```

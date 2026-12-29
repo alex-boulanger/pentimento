@@ -7,7 +7,7 @@ import { plotUrl, refineUrl, useStudioRoute, type Stage } from './navigation'
 import { useGallery } from './useGallery'
 import { useProposals, type Artwork } from './useProposals'
 import { ScanStage, Welcome, analysisDefaults } from './Scan'
-import { analyze, isTauri, saveSvg } from './desktop'
+import { analyze, isTauri, savePlot } from './desktop'
 import { pigment } from './pigment'
 import { Proposals } from './Proposals'
 import { Refine } from './Refine'
@@ -144,7 +144,7 @@ function Studio() {
         : stage === 'refine' ? <Refine index={selected} scan={view} draft={draft} drafts={drafts} paths={paths}
           status={status} busy={busy} resolution={resolution} setResolution={setResolution} />
         : <Plot index={selected} scan={view} file={file.name} paths={paths} status={status} busy={busy}
-          onExport={saveSvg} />}
+          onExport={savePlot} />}
     </main>
 
     <input id="scan" className="sr-only" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff"

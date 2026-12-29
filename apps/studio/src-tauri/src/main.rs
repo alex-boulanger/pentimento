@@ -98,13 +98,18 @@ async fn analyze(request: Request<'_>) -> Result<Response, String> {
 }
 
 #[tauri::command]
-async fn save_svg(content: String, name: Option<String>) -> Result<(), String> {
+async fn save_plot(content: String, name: Option<String>, format: String) -> Result<(), String> {
+    let (label, extension) = match format.as_str() {
+        "svg" => ("SVG", "svg"),
+        "gcode" => ("G-code", "gcode"),
+        _ => return Err("Unknown plot format".into()),
+    };
     let name = name
         .filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-        .map_or_else(|| "pentimento.svg".into(), |n| format!("{n}.svg"));
+        .unwrap_or_else(|| "pentimento".into());
     if let Some(file) = rfd::AsyncFileDialog::new()
-        .add_filter("SVG", &["svg"])
-        .set_file_name(&name)
+        .add_filter(label, &[extension])
+        .set_file_name(format!("{name}.{extension}"))
         .save_file()
         .await
     {
@@ -117,7 +122,7 @@ async fn save_svg(content: String, name: Option<String>) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![analyze, save_svg])
+        .invoke_handler(tauri::generate_handler![analyze, save_plot])
         .build(tauri::generate_context!())
         .expect("Could not start Pentimento")
         .run(|_, event| {

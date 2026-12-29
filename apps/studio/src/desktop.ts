@@ -1,7 +1,7 @@
 // The bridge to the Tauri shell: the Python vision worker and the native save dialog.
 import { invoke } from '@tauri-apps/api/core'
 import type { Composition } from '@pentimento/composition'
-import { svg, type Path } from '@pentimento/engine'
+import { svg, type PlotJob } from '@pentimento/engine'
 import type { Settings } from './Scan'
 import type { Artwork } from './useProposals'
 
@@ -28,13 +28,14 @@ export async function analyze(file: File, resolution: number, settings: Settings
 }
 
 /** Opens the save dialog. Resolves with an error message, or undefined. */
-export async function saveSvg(paths: Path[], config: Composition) {
+export async function savePlot(job: PlotJob, config: Composition, format: "svg" | "gcode") {
   try {
-    await invoke('save_svg', {
-      content: svg(paths, config.paper, config.pen.width),
+    await invoke('save_plot', {
+      format,
+      content: format === "gcode" ? job.gcode : svg(job.paths, config.paper, config.pen.width),
       name: `pentimento-${config.generator.type}-${config.take}`,
     })
   } catch (error) {
-    return 'Could not save SVG. ' + String(error)
+    return 'Could not save ' + format + '. ' + String(error)
   }
 }
