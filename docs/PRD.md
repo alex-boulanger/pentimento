@@ -1,5 +1,7 @@
 # Pentimento
 
+The companion [Perception and Extension PRD](PRD-PERCEPTION-EXTENSION.md) develops the mask and computer vision ideas into a series of proposed plotting experiments.
+
 > A physical and computational art studio exploring the relationship
 > between human gestures, algorithmic interpretation and artificial
 > intelligence.

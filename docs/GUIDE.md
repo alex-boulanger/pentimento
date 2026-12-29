@@ -1,6 +1,42 @@
 # Guide
 
-## The four steps
+## Choose a generation type
+
+Click **Drop a scan** to choose a mode before opening a file. If you drag a file into Studio, choose the mode for that file in the same dialog.
+
+## Extension
+
+Use **Extension** for a rectangular area left blank on the painting. Check the centred portrait A4 crop against the physical sheet before plotting.
+
+1. Drag the centred rectangle onto the blank paper. Drag a corner to resize it and the handle above it to rotate. **Reset** restores the centred 80 × 140 mm rectangle. For an enclosed white rectangle, try **Detect white area** and click inside it.
+2. Set the registration allowance. The dashed inset includes this allowance and the pen radius. Select **Use mask**.
+3. Compare the five proposals in **Detail** or **Sheet**. **Original** hides the pen work. **Keep** protects a take from **Redraw all**. Selecting a card opens **Refine**. Return to **All proposals** to compare your changes. Moving or resizing the mask starts a fresh set of takes.
+4. **Overlap** defaults to 2 mm. Up to eight supported stroke ends can cross onto paint. Adjust each proposal from 0 to 8 mm. Zero keeps all pen centres inside the registration inset. The limit includes the pen radius in the digital drawing. Check physical registration on scrap paper first.
+5. Use **Variation** (default 12%) to adjust fine pen movement. **Take** changes that detail while keeping the main gestures, endpoints and spacing decisions fixed. At 0% all takes produce the same geometry. Choose **Plot** and inspect **On the scan** before exporting SVG or G-code. Both exports contain the final pen strokes, including any overlap.
+
+### Extension methods
+
+| Proposal | What to look for |
+| --- | --- |
+| Imprint | Clusters of broken strokes responding to brush size and local texture. Adjust presence, fragmentation and texture. |
+| Hatching | Shorter, closely spaced passages in dense paint. Adjust density, contrast and the influence of local directions. |
+| Undercurrent | Longer gestures that follow changes in local direction. Flow controls how many curves compete for space, curvature adjusts their bends and persistence sets how far they travel. |
+| Transcription | Grouped contours of the estimated wash. Adjust tonal bands, reach and spacing. |
+| Suture | **All edges** pairs marks by direction and colour around the rectangle. Strokes travel in small groups between the selected anchors. Inspect **Show anchors**. The earlier **Local tangents** and **Whole sheet** modes match two opposite edges. |
+
+### Inspect a drawing
+
+Studio estimates paper colour and grain outside the reserve. It blends the visible sheet’s tonal range with the range in a 12 mm band around the mask. Only analysis uses this stretch. Near-uniform paper stays quiet.
+
+Open a proposal and choose **Reading** above the sheet. Toggle **Show ink** to isolate a layer, or hold Space outside the controls for the original scan. Zoom and pan stay fixed. Diagnostic layers never enter SVG or G-code.
+
+- **Light**, **Edges** and **Direction** show the original scan analysis, including the tape edges. The engine estimates what belongs inside the opening using visible paint outside the mask.
+- **Boundary** shows sampled colours and local directions. Longer ticks mean stronger directional evidence. **Pigment** and **Texture** shade the predicted fields inside the mask. Darker means stronger. **Flow** shows local stroke directions. These fields guide the three brush methods and overlap selection.
+- **Placement** shows where Imprint, Hatching or Undercurrent favours starting marks. Orange dots show accepted entries. **Gestures** shows the main curves before the generator breaks them into groups. **Confidence** shows how strongly nearby directions agree. Change **Take** to see how the pen follows the same structure.
+- **Wash** shows Transcription's own tonal interpolation. Suture has **Show anchors** for its matched-edge analysis.
+- **Overlap** highlights extended stroke ends in orange. Set overlap to zero to compare.
+
+## Intervention
 
 **Scan.** Drop a PNG, JPEG or TIFF anywhere in the window. Pentimento takes the largest centred A4 portrait crop; the original file is never changed. Adjust **Crop** if the framing is off. **Reading** shows what the machine measures: Light (smoothed brightness), Edges (gradient strength) and Direction (hue gives the edge direction). **Smoothing σ** is in pixels at 768 px and scales with resolution. The rulers are in millimetres; the dashed line is the drawing area inside the margin.
 

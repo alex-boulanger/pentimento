@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { wrap } from 'comlink'
-import type { Composition } from '@pentimento/composition'
+import type { Composition, PlotSettings } from '@pentimento/composition'
 import { drawingLength, type Path } from '@pentimento/engine'
 import { draw, type View } from '@pentimento/renderer'
 import type { Artwork } from './useProposals'
@@ -81,13 +81,15 @@ const fit = { zoom: 1, x: 0, y: 0 }
 
 interface Props {
   scan: Artwork
-  config: Composition
+  config: PlotSettings | Composition
   paths?: Path[]
   mode: Mode
   reading?: Reading | null
   opacity?: number
   progress?: number
   landscape?: boolean
+  underlay?: ReactNode
+  layerHint?: string
   overlay?: ReactNode
   tools?: ReactNode
   /** Show the millimetre scale and the plotter's drawing area. */
@@ -113,7 +115,7 @@ function Measure({ margin }: { margin: number }) {
   </div>
 }
 
-export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, progress = 1, landscape, overlay, tools, measured, children }: Props) {
+export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, progress = 1, landscape, underlay, layerHint, overlay, tools, measured, children }: Props) {
   const [camera, setCamera] = useState(fit)
   const [split, setSplit] = useState(0.5)
   const [holding, setHolding] = useState(false)
@@ -121,18 +123,18 @@ export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, 
   const paper = useRef<HTMLDivElement>(null)
   const background = useRef<HTMLCanvasElement>(null)
   const lines = useRef<HTMLCanvasElement>(null)
-  const map = useReading(scan, reading, config)
+  const map = useReading(scan, reading, 'generator' in config ? config : undefined)
   const measure = useMemo(() => lengths(paths ?? []), [paths])
   const shown: Mode = holding ? 'hand' : mode
 
   useEffect(() => {
-    const image = reading ? map : scan.image
+    const image = reading && !holding ? map : scan.image
     if (!image) return
     const canvas = background.current!
     canvas.width = image.width
     canvas.height = image.height
     canvas.getContext('2d')!.putImageData(image, 0, 0)
-  }, [scan, map, reading])
+  }, [scan, map, reading, holding])
 
   useEffect(() => {
     draw(lines.current!, scan.image, partial(paths ?? [], measure, progress), config.paper, config.pen.width, false)
@@ -179,7 +181,7 @@ export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, 
   const scanOpacity = reading ? 1 : shown === 'machine' ? 0 : shown === 'together' ? opacity : 1
   const showLines = shown !== 'hand'
   const clip = shown === 'compare' ? `inset(0 0 0 ${split * 100}%)` : undefined
-  const hint = reading ? readingHint[reading] : 'Space: hand only'
+  const hint = holding ? 'Original' : reading ? readingHint[reading] : layerHint ?? 'Space: hand only'
 
   return <div className="sheet-stage">
     {children}
@@ -195,6 +197,7 @@ export function Sheet({ scan, config, paths, mode, reading = null, opacity = 1, 
         style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom}) rotate(${landscape ? -90 : 0}deg)` }}>
         <canvas ref={background} width={scan.image.width} height={scan.image.height}
           aria-label="Artwork" style={{ opacity: scanOpacity }} />
+        {showLines && underlay}
         <canvas ref={lines} aria-label="Machine lines" hidden={!showLines} style={{ clipPath: clip }} />
         {showLines && overlay}
         {shown === 'compare' && <>

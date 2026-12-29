@@ -12,6 +12,8 @@ import { pigment } from './pigment'
 import { Proposals } from './Proposals'
 import { Refine } from './Refine'
 import { Plot } from './Plot'
+import { GenerationDialog, type Generation } from './GenerationDialog'
+import { Extension, type ExtensionStage } from './Extension'
 import './style.css'
 
 const stages: { id: Stage; name: string }[] = [
@@ -24,15 +26,23 @@ function Studio() {
   const [settings, setSettings] = useState(analysisDefaults)
   const [pending, setPending] = useState(false)
   const [file, setFile] = useState<File>()
-  const { stage, selected, redirect, resolution, setResolution, navigate } = useStudioRoute(!!file)
+  const [dialog,setDialog] = useState<{ dropped?: File }>()
+  const open = () => setDialog({})
+  const picker = useRef<HTMLInputElement>(null)
+  const nextMode = useRef<Generation>('intervention')
+  const [mode,setMode] = useState<Generation>('intervention')
+  const [step,setStep] = useState<ExtensionStage>('Mask')
+  const extension = mode === 'extension'
+  const { stage, selected, redirect, resolution: studioResolution, setResolution, navigate } = useStudioRoute(!!file)
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
   const scans = useMemo(() => new Map<number, Artwork>(), [file, settings])
   const [scan, setScan] = useState<Artwork>()
   const [lastKind, setLastKind] = useState<Kind>()
+  const resolution = extension ? 3072 : studioResolution
   const current = scans.get(resolution)
   const draft = scans.get(768)
-  const results = useProposals(current, entries, selected)
+  const results = useProposals(extension ? undefined : current, entries, selected)
   const result = selected === null ? undefined : results[selected]
   const paths = result?.paths
   const [error, setError] = useState('')
@@ -40,11 +50,15 @@ function Studio() {
   if (selected === null && current === draft) results.forEach((r, i) => {
     if (r?.paths) drafts.set(entries[i].config.generator.type, r.paths)
   })
-  const hand = useMemo(() => draft && pigment(draft.image), [draft])
+  const source = extension ? current : draft
+  const hand = useMemo(() => source && pigment(source.image), [source])
 
   useEffect(() => { if (selected !== null) setLastKind(kinds[selected]) }, [selected])
 
-  function importFile(chosen: File) {
+  function importFile(chosen: File, type: Generation) {
+    setMode(type)
+    setStep('Mask')
+    setError('')
     reset()
     setSettings(analysisDefaults)
     setScan(undefined)
@@ -78,6 +92,7 @@ function Studio() {
     return () => { clearTimeout(timer); controller.abort() }
   }, [file, resolution, settings, scans])
 
+  if (extension && stage !== 'scan') return <Navigate to="/" replace />
   if (redirect) return <Navigate to={redirect} replace />
 
   const failed = error || result?.error
@@ -114,12 +129,15 @@ function Studio() {
       dragDepth.current = 0
       setDragging(false)
       const dropped = event.dataTransfer.files[0]
-      if (dropped) importFile(dropped)
+      if (dropped) setDialog({ dropped })
     }}>
     <header className="topbar">
       <Link to="/" className="wordmark">Pentimento</Link>
       <nav aria-label="Studio" className="stages">
-        {stages.map(s => {
+        {extension ? (['Mask','Proposals','Refine','Plot'] as const).map((name,i) =>
+          <button key={name} className="stage-link" aria-current={step === name ? 'page' : undefined}
+            disabled={i > (step === 'Mask' ? 0 : step === 'Proposals' ? 1 : step === 'Refine' ? 2 : 3)}
+            onClick={() => setStep(name)}>{name}</button>) : stages.map(s => {
           const to = reachable[s.id]
           return to ? <NavLink key={s.id} to={to} aria-current={stage === s.id ? 'page' : undefined}
             className="stage-link">{s.name}</NavLink>
@@ -137,8 +155,9 @@ function Studio() {
     <main className="stage" data-stage={stage}>
       {!file || !view ? (file && !error
         ? <div className="loading"><p role="status" className="mono">Analysing</p></div>
-        : <Welcome error={error} />)
-        : stage === 'scan' ? <ScanStage scan={view} config={entries[0].config} file={file.name}
+        : <Welcome error={error} open={open} />)
+        : extension ? <Extension key={file.name} scan={view} file={file.name} open={open} step={step} setStep={setStep}/>
+        : stage === 'scan' ? <ScanStage open={open} scan={view} config={entries[0].config} file={file.name}
           settings={settings} setSettings={setSettings} status={status} ready={ready} total={entries.length} />
         : stage === 'proposals' || selected === null ? <Proposals scan={view} results={results} />
         : stage === 'refine' ? <Refine index={selected} scan={view} draft={draft} drafts={drafts} paths={paths}
@@ -147,10 +166,19 @@ function Studio() {
           onExport={savePlot} />}
     </main>
 
-    <input id="scan" className="sr-only" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff"
+    {dialog && <GenerationDialog dropped={dialog.dropped} cancel={() => setDialog(undefined)}
+      choose={type => {
+        setDialog(undefined)
+        if (dialog.dropped) importFile(dialog.dropped, type)
+        else {
+          nextMode.current = type
+          picker.current!.click()
+        }
+      }} />}
+    <input ref={picker} id="scan" className="sr-only" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff"
       onChange={event => {
         const chosen = event.target.files?.[0]
-        if (chosen) importFile(chosen)
+        if (chosen) importFile(chosen,nextMode.current)
         event.target.value = ''
       }} />
     {dragging && <div className="drop-veil">{file ? 'Replace scan' : 'Drop scan'}</div>}

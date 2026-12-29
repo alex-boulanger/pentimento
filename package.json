@@ -5,6 +5,9 @@
   "private": true,
   "packageManager": "pnpm@11.22.0",
   "scripts": {
+    "test:extension": "node apps/studio/e2e/extension.mjs",
+    "test:suture": "node apps/studio/e2e/suture.mjs",
+    "suture": "pnpm --filter @pentimento/studio exec vite --open /suture/",
     "dev": "pnpm --filter @pentimento/studio dev",
     "build": "tsc --noEmit && pnpm --filter @pentimento/studio build",
     "test": "vitest run && uv run --directory apps/vision pytest",

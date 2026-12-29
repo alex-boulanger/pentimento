@@ -40,12 +40,19 @@ The studio opens in its own window. To build the app, run `pnpm build`.
 
 Check [alignment and scale on scrap paper](docs/GUIDE.md#ly-drawbot) before plotting on a painting. Pentimento exports files. The sender handles the plotter connection.
 
+## Extension
+
+In Studio, choose **Drop a scan → Extension** to position a rectangular mask and compare five drawing proposals, refine their overlap with the paint and export the selected take. See the [mask controls](docs/GUIDE.md#extension).
+
+Run `pnpm suture` to open a standalone [tape-strip comparison](docs/SUTURE.md). Try the synthetic study or open a local scan to compare two ways of continuing a painted gesture across a reserved strip.
+
 ## More
 
 - **[Guide](docs/GUIDE.md):** the four steps, the field and the drawing budget
 - **[Changelog](CHANGELOG.md):** what's new
 - **[Developing Pentimento](docs/DEVELOPING.md):** building, testing and how it works inside
 - **[PRD](docs/PRD.md):** the original plan
+- **[Perception and Extension](docs/PRD-PERCEPTION-EXTENSION.md)** explores new generators for interpreting a painting and continuing it through a strip of reserved paper.
 
 ## Licence
 

@@ -9,6 +9,7 @@ function knob(
 ) {
   return { label, value, min, max, step };
 }
+
 export const common = {
   influence: knob("Influence", 0.7, 0, 1, 0.05),
   density: knob("Density", 1, 0.25, 2, 0.05),
@@ -55,14 +56,19 @@ function define<T extends string, K extends string>(
 }
 
 export const registry = {
-  counterweight: define('counterweight', 'Counterweight', 'Geometric forms align with wash edges and balance the pigment.', {
-    count: knob('Groups', 3, 1, 12, 1),
-    shape: knob('Shape', 0, 0, 3, 1),
-    equilibrium: knob('Equilibrium', 0.85, 0, 1, 0.05),
-    overlap: knob('Overlap', 0.35, 0, 1, 0.05),
-    repetition: knob('Lines per group', 7, 1, 24, 1),
-    displacement: knob('Displacement (mm)', 12, 0, 40, 0.5),
-  }),
+  counterweight: define(
+    "counterweight",
+    "Counterweight",
+    "Geometric forms align with wash edges and balance the pigment.",
+    {
+      count: knob("Groups", 3, 1, 12, 1),
+      shape: knob("Shape", 0, 0, 3, 1),
+      equilibrium: knob("Equilibrium", 0.85, 0, 1, 0.05),
+      overlap: knob("Overlap", 0.35, 0, 1, 0.05),
+      repetition: knob("Lines per group", 7, 1, 24, 1),
+      displacement: knob("Displacement (mm)", 12, 0, 40, 0.5),
+    },
+  ),
   tension: define(
     "tension",
     "Tension",
@@ -113,15 +119,20 @@ export const registry = {
       distortion: knob("Distortion", 0.35, 0, 1, 0.05),
     },
   ),
-  membranes: define('membranes', 'Membranes', 'Cells share curved walls and fold into pockets around the paint.', {
-    count: knob('Cells', 7, 1, 12, 1),
-    repetition: knob('Layers per cell', 3, 1, 24, 1),
-    elasticity: knob('Elasticity', 0.55, 0, 1, 0.05),
-    pressure: knob('Internal pressure', 1, 0.5, 1.5, 0.05),
-    attraction: knob('Attraction', 0.6, 0, 1, 0.05),
-    repulsion: knob('Repulsion', 0.8, 0, 1, 0.05),
-    smoothness: knob('Smoothness', 0.65, 0, 1, 0.05),
-  }),
+  membranes: define(
+    "membranes",
+    "Membranes",
+    "Cells share curved walls and fold into pockets around the paint.",
+    {
+      count: knob("Cells", 7, 1, 12, 1),
+      repetition: knob("Layers per cell", 3, 1, 24, 1),
+      elasticity: knob("Elasticity", 0.55, 0, 1, 0.05),
+      pressure: knob("Internal pressure", 1, 0.5, 1.5, 0.05),
+      attraction: knob("Attraction", 0.6, 0, 1, 0.05),
+      repulsion: knob("Repulsion", 0.8, 0, 1, 0.05),
+      smoothness: knob("Smoothness", 0.65, 0, 1, 0.05),
+    },
+  ),
   streamlines: define(
     "streamlines",
     "Streamlines",
@@ -135,17 +146,21 @@ export const registry = {
 };
 export type Kind = keyof typeof registry;
 export const kinds = Object.keys(registry) as Kind[];
-export const composition = z.object({
-  version: z.literal("0.1"),
+export const plotSettings = z.object({
   paper: z.object({
     width: z.literal(210),
     height: z.literal(297),
     margin: z.number().min(1).max(50),
   }),
   pen: z.object({ width: z.number().positive().max(1) }),
-  take: z.number().int().min(1).max(4294967295),
   maxStrokes: z.number().int().min(10).max(500).default(150),
   maxDrawingLength: z.number().min(200).max(25000).default(8000),
+});
+export type PlotSettings = z.infer<typeof plotSettings>;
+
+export const composition = plotSettings.extend({
+  version: z.literal("0.1"),
+  take: z.number().int().min(1).max(4294967295),
   spatialEnabled: z.boolean().default(true),
   ...(Object.fromEntries(
     Object.entries({ ...common, ...spatial }).map(([key, c]) => [

@@ -3,7 +3,7 @@ import { drawingLength, type Path, type Point } from './geometry'
 
 // A grid edge has a unique integer key shared by both neighboring cells.
 // Joining these crossings produces continuous pen strokes through merging bands.
-function contours(field: Float32Array, width: number, level: number) {
+export function contours(field: Float32Array, width: number, level: number) {
   const edges = new Map<number, number[]>()
   function link(a: number, b: number) {
     for (const [from, to] of [[a, b], [b, a]]) {

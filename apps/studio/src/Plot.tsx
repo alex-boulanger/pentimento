@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { registry } from '@pentimento/composition'
+import { registry, type PlotSettings } from '@pentimento/composition'
 import { drawbot, planPlot, playback, type Path, type PlotJob } from '@pentimento/engine'
 import type { savePlot } from './desktop'
 import { refineUrl } from './navigation'
@@ -41,21 +41,44 @@ export function Plot({ index, scan, file, paths, status, busy, onExport }: Props
   const { entries } = useGallery()
   const { config } = entries[index]
   const spec = registry[config.generator.type]
-  const [view, setView] = useState<'machine' | 'together' | 'landscape'>('machine')
   const [optimize, setOptimize] = useState(true)
+  useUndoKeys(index)
+  const { job, error } = useMemo(() => {
+    if (!paths?.length || busy) return {}
+    try { return { job: planPlot(paths, config, optimize) } }
+    catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
+  }, [paths, config, optimize, busy])
+  return <PlotPreview scan={scan} file={file} title={spec.name} detail={String(config.take)}
+    config={config} job={job} error={error} status={status}
+    optimization={<label className="check"><input type="checkbox" checked={optimize}
+      onChange={e => setOptimize(e.target.checked)} />Optimize paths</label>}
+    back={<Link className="back" to={refineUrl(config.generator.type)}>Back</Link>}
+    onSave={(job,format) => onExport(job,config,format)} />
+}
+
+interface PreviewProps {
+  scan: Artwork
+  file: string
+  title: string
+  detail: string
+  config: PlotSettings
+  job?: PlotJob
+  error?: string
+  status?: ReactNode
+  optimization?: ReactNode
+  back: ReactNode
+  onSave(job: PlotJob, format: 'svg' | 'gcode'): Promise<string | undefined>
+}
+
+export function PlotPreview({ scan, file, title, detail, config, job, error, status, optimization, back, onSave }: PreviewProps) {
+  const [view, setView] = useState<'machine' | 'together' | 'landscape'>('machine')
   const [travel, setTravel] = useState(false)
   const [progress, setProgress] = useState(1)
   const [playing, setPlaying] = useState(false)
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const frame = useRef(0)
-  useUndoKeys(index)
 
-  const { job, error } = useMemo(() => {
-    if (!paths?.length || busy) return {}
-    try { return { job: planPlot(paths, config, optimize) } }
-    catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
-  }, [paths, config, optimize, busy])
   const cursor = job && playback(job, progress)
   const landscape = view === 'landscape'
 
@@ -78,7 +101,7 @@ export function Plot({ index, scan, file, paths, status, busy, onExport }: Props
   async function save(format: 'svg' | 'gcode') {
     if (!job || saving) return
     setSaving(true)
-    try { setMessage(await onExport(job, config, format) ?? '') }
+    try { setMessage(await onSave(job, format) ?? '') }
     finally { setSaving(false) }
   }
 
@@ -114,14 +137,13 @@ export function Plot({ index, scan, file, paths, status, busy, onExport }: Props
 
     <aside className="inspector">
       <div className="inspector-body">
-        <header className="inspector-head"><h1>{spec.name}</h1></header>
+        <header className="inspector-head"><h1>{title}</h1></header>
         <dl className="credits">
           <dt><span className="hand-dot" />Hand</dt><dd>{file}</dd>
-          <dt><span className="machine-mark" />Machine</dt><dd>{spec.name} <span className="mono">{config.take}</span></dd>
+          <dt><span className="machine-mark" />Machine</dt><dd>{title} <span className="mono">{detail}</span></dd>
         </dl>
         <Section title="Plot">
-          <label className="check"><input type="checkbox" checked={optimize}
-            onChange={e => setOptimize(e.target.checked)} />Optimize paths</label>
+          {optimization}
           <label className="check"><input type="checkbox" checked={travel}
             onChange={e => setTravel(e.target.checked)} />Show pen-up travel</label>
           {job && <Facts job={job} />}
@@ -139,7 +161,7 @@ export function Plot({ index, scan, file, paths, status, busy, onExport }: Props
           : job ? <p role="status" className="status">{job.paths.length} paths</p> : status}</div>
         <button className="primary block" disabled={!job || saving} onClick={() => save('gcode')}>Export G-code</button>
         <button className="text-button" disabled={!job || saving} onClick={() => save('svg')}>Export SVG</button>
-        <Link className="back" to={refineUrl(config.generator.type)}>Back</Link>
+        {back}
       </footer>
     </aside>
   </div>

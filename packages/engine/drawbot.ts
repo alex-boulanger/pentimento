@@ -1,4 +1,4 @@
-import { composition, type Composition } from '@pentimento/composition'
+import { composition, type Composition, type PlotSettings } from '@pentimento/composition'
 import type { Path, Point } from './geometry'
 import { optimize, roundTrip } from './optimize'
 
@@ -33,7 +33,12 @@ function quantize(paths: Path[]) {
 /** A4 portrait coordinates stay in the preview until a move is serialized.
  *  Landscape rotation followed by the DrawBot Y flip maps (x,y) to (y,x). */
 export function planPlot(input: Path[], config: Composition, optimizePaths = true) {
-  const { paper, generator, maxStrokes, maxDrawingLength } = composition.parse(config)
+  const settings = composition.parse(config)
+  return machineJob(input, settings, optimizePaths, settings.generator.type === 'resonance')
+}
+
+export function machineJob(input: Path[], settings: PlotSettings, optimizePaths: boolean, preserveOrder: boolean) {
+  const { paper, maxStrokes, maxDrawingLength } = settings
   if (!input.length) throw Error('No strokes to plot.')
   const inside = ({ x, y }: Point) => Number.isFinite(x) && Number.isFinite(y) &&
     x >= paper.margin && x <= paper.width - paper.margin &&
@@ -43,7 +48,7 @@ export function planPlot(input: Path[], config: Composition, optimizePaths = tru
   }
   const original = quantize(input)
   const before = roundTrip(original)
-  const candidate = optimizePaths ? quantize(optimize(input, generator.type === 'resonance')) : original
+  const candidate = optimizePaths ? quantize(optimize(input, preserveOrder)) : original
   const paths = roundTrip(candidate) <= before ? candidate : original
   if (paths.length > maxStrokes || paths.some(p => !p.every(inside))) throw Error('Plot exceeds configured limits.')
 

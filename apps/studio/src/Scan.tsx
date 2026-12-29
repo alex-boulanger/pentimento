@@ -8,12 +8,12 @@ import type { Artwork } from './useProposals'
 export const analysisDefaults = { scale: 1, x: 0.5, y: 0.5, smoothing: 1 }
 export type Settings = typeof analysisDefaults
 
-export function Welcome({ error }: { error: string }) {
+export function Welcome({ error, open }: { error: string; open(): void }) {
   return <div className="welcome">
-    <label htmlFor="scan" className="welcome-sheet">
+    <button onClick={open} className="welcome-sheet">
       <strong>Drop a scan</strong>
       <span>or browse</span>
-    </label>
+    </button>
     <p className="welcome-meta">PNG, JPEG, TIFF · A4 portrait</p>
     {error && <p className="status" data-error role="alert">{error}</p>}
   </div>
@@ -37,10 +37,11 @@ interface Props {
   setSettings(settings: Settings): void
   status: ReactNode
   ready: number
+  open(): void
   total: number
 }
 
-export function ScanStage({ scan, config, file, settings, setSettings, status, ready, total }: Props) {
+export function ScanStage({ scan, config, file, settings, setSettings, status, ready, total, open }: Props) {
   const [reading, setReading] = useState<Reading | null>(null)
   const set = (key: keyof Settings) => (value: number) => setSettings({ ...settings, [key]: value })
   return <div className="scan-stage">
@@ -49,7 +50,7 @@ export function ScanStage({ scan, config, file, settings, setSettings, status, r
       <div className="inspector-body">
         <header className="inspector-head">
           <h1 className="file-name" title={file}>{file}</h1>
-          <label htmlFor="scan" className="text-button">Replace</label>
+          <button onClick={open} className="text-button">Replace</button>
         </header>
 
         <Section title="Crop" aside={<button className="text-button" onClick={() =>

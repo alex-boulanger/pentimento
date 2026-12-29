@@ -15,6 +15,9 @@ pnpm install && uv sync --directory apps/vision
 pnpm dev        # open the studio window (Tauri, Vite on port 1420)
 pnpm build      # type-check, bundle the vision worker with PyInstaller, build the app
 pnpm test       # Vitest (engine, versions) and pytest (vision)
+pnpm suture     # standalone tape-strip comparison in the browser
+pnpm test:extension # desktop gallery, mask editing, refinement and export
+pnpm test:suture # import, compare, edit and export in headless Chrome
 pnpm test:e2e   # Scan → Proposals → Refine → Plot in Chrome against the real vision worker
 ```
 
