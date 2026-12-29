@@ -118,6 +118,18 @@ export function Refine({ index, scan, draft, drafts, paths, status, busy, resolu
           </> : null}
         </Section>}
 
+        <Section title="Pen">
+          <Field label="Pen width (mm)" min={0.01} max={1} step={0.01} value={config.pen.width}
+            format={v => v.toFixed(2)}
+            onChange={value => change(index, { ...config, pen: { ...config.pen, width: value } }, 'pen')} />
+          <Field label="Margin (mm)" min={1} max={50} step={0.5} value={config.paper.margin}
+            onChange={value => change(index, { ...config, paper: { ...config.paper, margin: value } }, 'margin')} />
+          <Field label="Drawing budget (mm)" min={200} max={25000} step={50} value={config.maxDrawingLength}
+            onChange={value => change(index, { ...config, maxDrawingLength: value }, 'budget')} />
+          <Field label="Maximum strokes" min={10} max={500} step={1} value={config.maxStrokes}
+            onChange={value => change(index, { ...config, maxStrokes: value }, 'strokes')} />
+        </Section>
+
         <Section title="Resolution">
           <select aria-label="Analysis resolution" value={resolution} onChange={e => setResolution(+e.target.value)}>
             <option value="768">768 px</option>

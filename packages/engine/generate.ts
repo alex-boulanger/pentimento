@@ -1,3 +1,4 @@
+import { preparePlot, route } from './plot'
 import { interventionGrid, sampleGrid, threshold } from './spatial'
 import { crowding, emitStrand, fitStrand } from './tension'
 import { counterweight, membranes } from './forms'
@@ -6,7 +7,7 @@ import { sedimentation } from './sedimentation'
 import { loom } from './screens'
 import { moire } from './moire'
 import { composition, registry, type Composition } from '@pentimento/composition'
-import { streamlines, vectorField, type Path, type Point } from './geometry'
+import { drawingLength, streamlines, vectorField, type Path, type Point } from './geometry'
 
 export interface Analysis {
   width: number
@@ -105,6 +106,7 @@ function tension(c: Context, { strands, spread, adherence, separation }: Params<
     const candidate = move(c.anchor(), c.random() * tau, (1 - c.influence) * 32 * c.random())
     if (c.inside(candidate) && anchors.every(a => dist(a, candidate) > 24 * c.scale)) anchors.push(candidate)
   }
+  const bundles: Path[][] = []
   const spans: [Point, Point][] = []
   const width = spread * c.scale
   for (let i = 1; i < anchors.length; i++) {
@@ -139,6 +141,15 @@ function tension(c: Context, { strands, spread, adherence, separation }: Params<
       if (c.spatial) emitStrand(c, strand, threshold(j + i * strands))
       else c.emit(strand)
     }
+    bundles.push(c.paths.splice(0).filter(p => drawingLength([p]) >= 5))
+  }
+  const total = bundles.flat()
+  const fraction = Math.min(1, c.maxStrokes / total.length, c.maxDrawingLength / drawingLength(total))
+  for (const bundle of bundles) {
+    if (!bundle.length) continue
+    const n = Math.max(1, Math.floor(bundle.length * fraction))
+    const fan = Array.from({ length: n }, (_, j) => bundle[Math.floor((j + 0.5) * bundle.length / n)])
+    c.paths.push(...route(fan, true))
   }
 }
 
@@ -150,26 +161,37 @@ function resonance(c: Context, { spacing, distortion, separation }: Params<'reso
     const phase = c.random() * tau
     const radius = contour.reduce((sum, p) => sum + dist(p, center), 0) / contour.length
     const ring: Path = []
+    const excluded: boolean[] = []
     contour.forEach((p, i) => {
       const q = contour[(i + 1) % contour.length]
       const count = Math.ceil(dist(p, q))
-      for (let j = 0; j < count; j++) ring.push(move(p, direction(p, q), dist(p, q) * j / count))
+      // Vision samples pixel centers 0.25 mm from the scan boundary.
+      // Keep these synthetic closure edges masked even after radial distortion.
+      const border = Math.max(p.x, q.x) <= 0.251 || Math.max(p.y, q.y) <= 0.251 ||
+        Math.min(p.x, q.x) >= c.paper.width - 0.251 || Math.min(p.y, q.y) >= c.paper.height - 0.251
+      for (let j = 0; j < count; j++) {
+        excluded.push(border)
+        ring.push(move(p, direction(p, q), dist(p, q) * j / count))
+      }
     })
-    return { center, radius, ring, phase }
+    return { center, radius, ring, phase, excluded, paths: [] as Path[] }
   })
   const write = echoWriter(c, separation, spacing * c.scale)
   // Reserve the closest echoes of every wash before expanding farther out.
-  for (let n = 1; n <= Math.round(12 * c.density); n++) {
-    for (const { center, radius, ring, phase } of washes) {
+  for (let i = 0; i < Math.round(6 * c.density); i++) {
+    const n = 1 + i + 3 * Math.floor(i / 3)
+    for (const { center, radius, ring, phase, excluded, paths } of washes) {
       const path = ring.map(p => {
         const angle = direction(center, p)
         const wave = Math.sin(3 * angle + phase + n * c.variation * 0.16)
         const r = radius + (dist(center, p) - radius) * c.influence
         return move(center, angle, r + n * spacing * c.scale * (1 + distortion * wave))
       })
-      write(path)
+      write(path, excluded)
+      paths.push(...c.paths.splice(0))
     }
   }
+  for (const wash of washes) c.paths.push(...wash.paths)
 }
 
 export function generate(analysis: Analysis, input: Composition): Path[] {
@@ -177,11 +199,13 @@ export function generate(analysis: Analysis, input: Composition): Path[] {
   const c = context(analysis, config)
   const g = config.generator
   if (g.type === 'streamlines') {
-    return streamlines(c.tangent, c.paper, {
+    return preparePlot(streamlines(c.tangent, c.paper, {
       spacing: Math.max(1, g.params.spacing / c.density),
       maxLength: g.params.maxLength * c.scale,
-      threshold: g.params.threshold * (1.7 - c.influence),
-    }, () => c.random() * c.variation)
+      // Sobel reports change per pixel. The same millimetre spans four
+      // times as many samples at production resolution as at preview.
+      threshold: g.params.threshold * (1.7 - c.influence) / Math.max(1, analysis.height / 768),
+    }, () => c.random() * c.variation), config)
   }
   if (!c.regions.length) return []
   switch (g.type) {
@@ -193,5 +217,5 @@ export function generate(analysis: Analysis, input: Composition): Path[] {
     case 'resonance': resonance(c, g.params); break
     case 'membranes': membranes(c, g.params); break
   }
-  return c.paths
+  return preparePlot(c.paths, config)
 }

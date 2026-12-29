@@ -14,7 +14,8 @@ Pentimento is a desktop studio for pen plotters. You paint a sheet, scan it, and
 - **The machine's reading** of your painting: light, edges, direction and where it may draw.
 - **Hand, Compare, Both and Machine** views of the same sheet.
 - **Takes:** the same scan, settings and take number always give the same drawing.
-- **Plot check:** pen width, margin, drawing budget, ink length, pen lifts and a drawing simulation.
+- **Pen settings:** pen width, margin, drawing budget and maximum strokes for all eight generators. The default limits are 8 m of ink and 150 strokes.
+- **Plot check:** ink length, pen lifts and a drawing simulation.
 - **SVG export** in millimetres on A4 portrait.
 
 ## What you need

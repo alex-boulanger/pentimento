@@ -4,6 +4,10 @@ Notable changes to Pentimento. The format follows [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Changed
+
+- Pen width, margin and drawing budget moved from Plot to Refine.
+
 ## [0.1.0] - 2026-12-28
 
 First version.

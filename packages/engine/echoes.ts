@@ -4,10 +4,9 @@ import { drawingLength, type Path, type Point } from './geometry'
 // Test the whole segment, including long jumps where a concave contour folds
 // around its center. Only reserve space for runs that will actually be plotted.
 export function echoWriter(c: Context, reduction: number, spacing: number) {
-  if (!reduction) return (ring: Path) => c.emit([...ring, ring[0]])
-
+  let length = 0, strokes = 0
   const gap = reduction * Math.max(c.pen.width * 1.5, Math.min(1.6, spacing * 0.8))
-  const cell = Math.max(0.1, gap / 3)
+  const cell = reduction ? Math.max(0.1, gap / 3) : 1
   const width = Math.ceil(c.paper.width / cell)
   const height = Math.ceil(c.paper.height / cell)
   const occupied = new Uint8Array(width * height)
@@ -34,15 +33,20 @@ export function echoWriter(c: Context, reduction: number, spacing: number) {
   }
 
   function plot(path: Path) {
-    if (path.length < 2 || drawingLength([path]) < Math.max(2, 4 * gap)) return
+    const ink = drawingLength([path])
+    const cost = ink + 0.0015 * path.length
+    if (ink < Math.max(5, 4 * gap) || length + cost > c.maxDrawingLength || strokes >= c.maxStrokes) return
+    strokes++
+    length += cost
     c.emit(path)
+    if (!reduction) return
     for (let i = 1; i < path.length; i++) segment(path[i-1], path[i], true)
   }
 
-  return (ring: Path) => {
+  return (ring: Path, excluded: boolean[]) => {
     const blocked = ring.map((a, i) => {
       const b = ring[(i + 1) % ring.length]
-      return !c.inside(a) || !c.inside(b) || segment(a, b, false)
+      return excluded[i] || !c.inside(a) || !c.inside(b) || (!!reduction && segment(a, b, false))
     })
     const start = blocked.indexOf(true)
     if (start < 0) return plot([...ring, ring[0]])

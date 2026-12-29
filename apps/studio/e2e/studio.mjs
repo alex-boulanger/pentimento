@@ -122,13 +122,11 @@ try {
   await groups.fill('8')
   await drawn()
   await page.keyboard.press('Meta+z')
-  assert.equal(await groups.inputValue(), '5')
+  assert.equal(await groups.inputValue(), '3')
   await page.keyboard.press('Meta+Shift+z')
   assert.equal(await groups.inputValue(), '8')
 
-  // Plot: physical settings and export
-  await dock().click()
-  await route('/plot/counterweight')
+  // Pen settings, then plot and export
   const margin = page.getByLabel('Margin (mm)', { exact: true })
   const pen = page.getByLabel('Pen width (mm)', { exact: true })
   assert.equal(await margin.inputValue(), '1')
@@ -136,6 +134,9 @@ try {
   await margin.fill('18.5')
   await pen.fill('0.45')
   await page.getByRole('slider', { name: 'Drawing budget (mm)' }).fill('400')
+  await drawn()
+  await dock().click()
+  await route('/plot/counterweight')
   await drawn()
   await button('Export SVG').click()
   const saved = await page.evaluate(() => window.pentimento.saved.at(-1))
@@ -165,10 +166,10 @@ try {
   await link('Refine Counterweight').click()
   await route('/refine/counterweight')
   assert.equal(await page.getByLabel('Equilibrium', { exact: true }).inputValue(), '0.45')
-  await dock().click()
-  await route('/plot/counterweight')
   assert.equal(await margin.inputValue(), '18.5')
   assert.equal(await pen.inputValue(), '0.45')
+  await dock().click()
+  await route('/plot/counterweight')
   await link('Back').click()
   await route('/refine/counterweight')
 
@@ -241,9 +242,10 @@ try {
   await route('/refine/moire')
   await page.getByRole('slider', { name: 'Spacing difference (%)' }).fill('8')
   await drawn()
+  await page.getByRole('slider', { name: 'Drawing budget (mm)' }).fill('3000')
+  await drawn()
   await dock().click()
   await route('/plot/moire')
-  await page.getByRole('slider', { name: 'Drawing budget (mm)' }).fill('3000')
   await drawn()
   const mm = parseFloat(await page.locator('[aria-label="Drawing length"]').innerText())
   assert.ok(mm > 0 && mm <= 3000)
@@ -255,6 +257,12 @@ try {
   await route('/refine/sedimentation')
   assert.equal(await page.getByRole('checkbox', { name: 'On' }).count(), 0)
   assert.equal(await button('Field').count(), 0)
+
+  const maximum = page.getByRole('slider', { name: 'Maximum strokes' })
+  assert.equal(await maximum.inputValue(), '150')
+  await maximum.fill('10')
+  await drawn()
+  assert.ok(parseInt(await page.getByText(/^\d+ paths$/).innerText()) <= 10)
 
   // A new scan starts new takes
   await page.locator('#scan').setInputFiles({ ...scan, name: 'renamed.png' })

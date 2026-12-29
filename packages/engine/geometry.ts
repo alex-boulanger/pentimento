@@ -28,35 +28,56 @@ export function streamlines(field: VectorField, paper: Paper, params: Parameters
   const { spacing, maxLength, threshold } = params
   const step = 0.25
   const paths: Path[] = []
-  // Claim grid cells as we trace to avoid repeatedly following the same contour.
-  const columns = Math.ceil(width / spacing)
+  const columns = Math.ceil(width / spacing) + 1
   const occupied = new Set<number>()
+  const cell = (p: Point) => Math.floor(p.y / spacing) * columns + Math.floor(p.x / spacing)
+  const seeds = []
   for (let sy = margin; sy <= height - margin; sy += spacing) {
     for (let sx = margin; sx <= width - margin; sx += spacing) {
-      let x = sx + jitter() * spacing, y = sy + jitter() * spacing
-      const path: Path = []
-      const cells = new Set<number>()
-      let previous = -1
-      for (let length = 0; length <= maxLength; length += step) {
-        if (x < margin || x > width - margin || y < margin || y > height - margin) break
-        const cell = Math.floor(y / spacing) * columns + Math.floor(x / spacing)
-        if (occupied.has(cell) || (cell !== previous && cells.has(cell))) break
-        const v = field.sample(x, y)
-        const magnitude = Math.hypot(v.x, v.y)
-        if (magnitude < threshold) break
-        path.push({ x, y })
-        cells.add(cell)
-        previous = cell
-        x += step * v.x / magnitude
-        y += step * v.y / magnitude
-      }
-      if (path.length >= 5) {
-        paths.push(path)
-        cells.forEach(cell => occupied.add(cell))
-      }
+      const x = sx + jitter() * spacing, y = sy + jitter() * spacing
+      if (x > width - margin || y > height - margin) continue
+      const v = field.sample(x, y)
+      const strength = Math.hypot(v.x, v.y)
+      if (strength >= threshold) seeds.push({ x, y, strength })
     }
   }
-  return paths
+  const minimum = Math.min(10, maxLength)
+  for (const seed of seeds.sort((a, b) => b.strength - a.strength)) {
+    if (occupied.has(cell(seed))) continue
+    const cells = new Set([cell(seed)])
+    const origin = { x: seed.x, y: seed.y }
+    const halves = [1, -1].map(sign => ({
+      sign, points: [origin], active: true, dx: 0, dy: 0,
+    }))
+    let length = 0
+    while (length < maxLength - 1e-8 && halves.some(h => h.active)) {
+      for (const h of halves) {
+        if (!h.active || length >= maxLength - 1e-8) continue
+        const p = h.points.at(-1)!
+        const v = field.sample(p.x, p.y)
+        const magnitude = Math.hypot(v.x, v.y)
+        if (magnitude < threshold) { h.active = false; continue }
+        const dx = h.sign * v.x / magnitude, dy = h.sign * v.y / magnitude
+        const stride = Math.min(step, maxLength - length)
+        const q = { x: p.x + dx * stride, y: p.y + dy * stride }
+        if ((h.points.length > 1 && dx*h.dx + dy*h.dy < 0.6) ||
+          q.x < margin || q.x > width - margin || q.y < margin || q.y > height - margin ||
+          occupied.has(cell(q)) || (cell(p) !== cell(q) && cells.has(cell(q)))) {
+          h.active = false
+          continue
+        }
+        h.points.push(q)
+        h.dx = dx
+        h.dy = dy
+        cells.add(cell(q))
+        length += stride
+      }
+    }
+    if (length + 1e-8 < minimum) continue
+    paths.push([...halves[1].points.reverse(), ...halves[0].points.slice(1)])
+    cells.forEach(key => occupied.add(key))
+  }
+  return paths.sort((a, b) => b.length - a.length)
 }
 
 export function svg(paths: Path[], paper: Paper, penWidth: number) {

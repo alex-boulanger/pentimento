@@ -118,7 +118,11 @@ test('Resonance preserves inner echoes and reduces crossings between adjacent wa
   const reduced = generate(scan, config)
   config.generator.params.separation = 0
   const original = generate(scan, config)
-  expect(reduced.slice(0, 2)).toEqual(original.slice(0, 2))
+  for (const y of [92, 204]) {
+    const inner = (paths: Path[]) => paths.find(path => path.every(p => Math.abs(p.y - y) < 54))
+    expect(inner(reduced)).toBeDefined()
+    expect(inner(reduced)).toEqual(inner(original))
+  }
   // All crossings between these two washes are within the central band.
   const central = (paths: Path[]) => paths.flatMap(path =>
     path.slice(1).map((b, i) => [path[i], b])

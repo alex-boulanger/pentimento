@@ -48,19 +48,19 @@ function define<T extends string, K extends string>(
     name,
     description,
     supportsSpatial,
-    version: type === "moire" || type === "tension" || type === "resonance" ? "3.0" : supportsSpatial ? "2.0" : "1.1",
+    version: "4.0",
     controls,
     schema,
   };
 }
 
 export const registry = {
-  counterweight: define('counterweight', 'Counterweight', 'Geometric forms balance the visual weight of the paint.', {
-    count: knob('Groups', 5, 1, 12, 1),
+  counterweight: define('counterweight', 'Counterweight', 'Geometric forms align with wash edges and balance the pigment.', {
+    count: knob('Groups', 3, 1, 12, 1),
     shape: knob('Shape', 0, 0, 3, 1),
     equilibrium: knob('Equilibrium', 0.85, 0, 1, 0.05),
     overlap: knob('Overlap', 0.35, 0, 1, 0.05),
-    repetition: knob('Lines per group', 10, 1, 24, 1),
+    repetition: knob('Lines per group', 7, 1, 24, 1),
     displacement: knob('Displacement (mm)', 12, 0, 40, 0.5),
   }),
   tension: define(
@@ -97,7 +97,7 @@ export const registry = {
   loom: define(
     "loom",
     "Loom",
-    "Crossing threads bend and skip stitches around the washes.",
+    "Patches of open weave wrap around wash edges.",
     {
       bend: knob("Deflection (mm)", 5, 0, 15, 0.5),
       gaps: knob("Missing threads", 0.2, 0, 0.8, 0.05),
@@ -106,16 +106,16 @@ export const registry = {
   resonance: define(
     "resonance",
     "Resonance",
-    "Distorted echoes expand from the boundaries of each wash.",
+    "Bands of echoes follow each wash with open space between bands.",
     {
       spacing: knob("Echo spacing (mm)", 1.5, 0.4, 5, 0.1),
       separation: knob("Overlap reduction", 0.65, 0, 1, 0.05),
       distortion: knob("Distortion", 0.35, 0, 1, 0.05),
     },
   ),
-  membranes: define('membranes', 'Membranes', 'Elastic loops swell into open space and yield to dense paint.', {
-    count: knob('Membranes', 5, 1, 12, 1),
-    repetition: knob('Layers per membrane', 10, 1, 24, 1),
+  membranes: define('membranes', 'Membranes', 'Cells share curved walls and fold into pockets around the paint.', {
+    count: knob('Cells', 7, 1, 12, 1),
+    repetition: knob('Layers per cell', 3, 1, 24, 1),
     elasticity: knob('Elasticity', 0.55, 0, 1, 0.05),
     pressure: knob('Internal pressure', 1, 0.5, 1.5, 0.05),
     attraction: knob('Attraction', 0.6, 0, 1, 0.05),
@@ -125,10 +125,10 @@ export const registry = {
   streamlines: define(
     "streamlines",
     "Streamlines",
-    "Short strokes follow local changes in brightness.",
+    "Long gestures follow sustained changes in brightness.",
     {
-      spacing: knob("Seed spacing (mm)", 3, 1, 12, 0.5),
-      maxLength: knob("Max length (mm)", 40, 2, 100, 1),
+      spacing: knob("Seed spacing (mm)", 5, 1, 12, 0.5),
+      maxLength: knob("Max length (mm)", 65, 2, 100, 1),
       threshold: knob("Gradient threshold", 0.003, 0.001, 0.1, 0.001),
     },
   ),
@@ -144,6 +144,7 @@ export const composition = z.object({
   }),
   pen: z.object({ width: z.number().positive().max(1) }),
   take: z.number().int().min(1).max(4294967295),
+  maxStrokes: z.number().int().min(10).max(500).default(150),
   maxDrawingLength: z.number().min(200).max(25000).default(8000),
   spatialEnabled: z.boolean().default(true),
   ...(Object.fromEntries(

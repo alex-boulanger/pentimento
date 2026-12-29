@@ -71,7 +71,7 @@ function screens(c: Context, params: Params<'moire'>, zones: Zone[], pitch: numb
         const steps = Math.max(12, Math.ceil(2 * halfWidth / 0.8))
         let path: Path = []
         function flush() {
-          if (path.length >= 5) paths.push(path)
+          if (drawingLength([path]) >= 5) paths.push(path)
           path = []
         }
         for (let j = 0; j <= steps; j++) {
@@ -109,10 +109,10 @@ export function moire(c: Context, params: Params<'moire'>) {
     const paths = screens(c, params, zones, pitch)
     const reserve = paths.reduce((sum, p) => sum + p.length * 0.0015, 0)
     const ratio = (drawingLength(paths) + reserve) / c.maxDrawingLength
-    if (ratio <= 1 && paths.length <= 288) {
+    if (ratio <= 1 && paths.length <= c.maxStrokes) {
       for (const path of paths) c.emit(path)
       return
     }
-    pitch *= Math.max(1.08, ratio, paths.length / 288)
+    pitch *= Math.max(1.08, ratio, paths.length / c.maxStrokes)
   }
 }

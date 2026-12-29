@@ -6,9 +6,9 @@
 
 **Proposals.** Each generator draws one proposal with a random take. **Keep** protects a proposal; **Redraw** gives it a new take; **Redraw all** redraws everything not kept. **Original** shows the scan alone. Previews use draft resolution (768 px).
 
-**Refine.** Opens at production resolution (3072 px). Change it under **Resolution** for this visit only. Views: **Hand** (scan only), **Compare** (drag the line), **Both** and **Machine**. Hold Space to see the scan alone. **Take** replays a drawing; **Randomize** draws a new one. Undo and redo with ⌘Z and ⇧⌘Z. The strip on the left switches proposals and keeps your edits.
+**Refine.** Opens at production resolution (3072 px). Change it under **Resolution** for this visit only. Views: **Hand** (scan only), **Compare** (drag the line), **Both** and **Machine**. Hold Space to see the scan alone. **Take** replays a drawing; **Randomize** draws a new one. **Pen** sets pen width, margin, drawing budget and maximum strokes for every generator. Undo and redo with ⌘Z and ⇧⌘Z. The strip on the left switches proposals and keeps your edits.
 
-**Plot.** **Pen** sets the pen width, the margin and, for some generators, the drawing budget. **Plot** lists ink length, pen-up travel in the current order, pen lifts and points. **Simulate** draws the paths in plotting order. **Export SVG** saves the pen geometry only, named after the generator and take.
+**Plot.** Lists ink length, pen-up travel in the current order, pen lifts and points. **Simulate** draws the paths in plotting order. **Export SVG** saves the pen geometry only, named after the generator and take.
 
 A drawing is reproducible from the same scan, crop, smoothing, resolution, settings, take and generator version.
 
@@ -23,22 +23,21 @@ Counterweight, Tension, Moiré, Loom and Membranes respond to an intervention fi
 
 ## Drawing budget
 
-Counterweight, Membranes and Moiré limit pen-down distance (default 8,000 mm). Travel and pen lifts are not counted.
+Under **Refine → Pen**, set **Drawing budget (mm)** for pen-down distance and **Maximum strokes** for the number of separate paths. All eight generators default to 8,000 mm and 150 strokes. These settings are upper limits. Pen-up travel is measured separately in Plot.
 
-- **Counterweight and Membranes** remove inner layers evenly when over budget. If one outline per group is still too long, the outlines shrink around their centres. Closed shapes stay closed.
-- **Moiré** widens both screens together to stay under budget, with at most 288 strokes. It draws up to four zones, fewer if there is little room between washes.
+For a faster plot, lower the stroke limit if the pen lifts frequently, or reduce the distance budget if the drawing has many long lines. The engine simplifies curves and chooses stroke directions to reduce travel. Intentional gaps stay open. Fragments shorter than 5 mm are removed. Streamlines uses a 10 mm minimum unless you set a shorter effective maximum.
 
 ## Generators
 
 | Generator | How it answers the painting |
 | --- | --- |
-| Counterweight | Groups of circles, arcs, triangles or segments balance the weight of the dark pigment. |
+| Counterweight | Circles, arcs, triangles and segments take their size and orientation from individual washes. **Equilibrium** balances their placement against the pigment mass. |
 | Tension | Straight fans cross the light passages between washes. **Overlap reduction** keeps strands apart; **Edge adherence** slides their ends to nearby edges. |
 | Sedimentation | Broken strata follow the distance from pigment and merge between washes. |
 | Moiré | Two curved screens follow pale edges. **Screen offset** and **Spacing difference** shape the bands. |
-| Loom | Warp and weft run through light spaces and skip threads over dense washes. |
-| Resonance | Echoes expand from the largest wash outlines. **Overlap reduction** breaks outer echoes where they meet others. |
-| Membranes | Layered elastic loops swell into light areas and yield to dense pigment. |
-| Streamlines | Short strokes follow gradients above **Gradient threshold**. |
+| Loom | Small patches of open weave follow wash contours. **Missing threads** removes groups of adjacent threads. |
+| Resonance | Bands of three echoes expand from each wash. The pen finishes one wash before moving to the next. **Overlap reduction** breaks outer echoes where they meet others. |
+| Membranes | Cells expand into open pockets. Neighbours share a single curved wall, with partial folds inside each cell. |
+| Streamlines | Long gestures grow in both directions along edges above **Gradient threshold**. The threshold scales with analysis resolution. |
 
 A very pale or even scan can give no lines. All generators except Streamlines need visible pigment regions.

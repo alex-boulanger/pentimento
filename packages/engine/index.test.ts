@@ -24,3 +24,17 @@ test('tracing respects margins and length, and produces repeatable vector export
   expect(output).not.toContain('<image')
   expect(output).toEqual(svg(streamlines(field, paper, params), paper, 0.2))
 })
+
+test('interrupted gradients leave no short marks unless explicitly requested', () => {
+  const field = { sample: (x: number) => ({ x: x % 10 <= 4 ? 1 : 0, y: 0 }) }
+  expect(streamlines(field, paper, params)).toEqual([])
+  expect(streamlines(field, paper, { ...params, maxLength: 3 }).length).toBeGreaterThan(0)
+})
+
+test('strong seeds grow in both directions and stop at reversals', () => {
+  const field = { sample: (x: number) => ({ x: x === 100 ? 2 : x > 105 ? -1 : 1, y: 0 }) }
+  const [first] = streamlines(field, paper, params)
+  expect(first[0].x).toBeLessThan(95)
+  expect(first.at(-1)!.x).toBeGreaterThan(100)
+  expect(first.at(-1)!.x).toBeLessThanOrEqual(105.25)
+})

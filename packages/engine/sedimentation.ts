@@ -1,5 +1,5 @@
 import type { Context, Params } from './generate'
-import type { Path, Point } from './geometry'
+import { drawingLength, type Path, type Point } from './geometry'
 
 // A grid edge has a unique integer key shared by both neighboring cells.
 // Joining these crossings produces continuous pen strokes through merging bands.
@@ -65,20 +65,31 @@ export function sedimentation(c: Context, { depth, gaps }: Params<'sedimentation
     const distance = c.distance(p)
     field[i] = distance * (1 + c.variation * 0.32 * wave(x, y) + c.influence * c.pigment(p))
   }
+  const layers: Path[][] = []
   let level = 0.6
   while (level < depth * c.scale) {
     for (const line of contours(field, width, level)) {
+      const segments: Path[] = []
       let segment: Path = []
       for (const p of line) {
         const keep = wave(p.x, p.y) + 0.25 * Math.sin(level * 0.4 + p.y / 8 + phase)
         if (keep >= gaps * 2 - 1.3) segment.push(p)
         else if (segment.length) {
-          if (segment.length > 6) c.emit(segment)
+          segments.push(segment)
           segment = []
         }
       }
-      if (segment.length > 6) c.emit(segment)
+      if (segment.length) segments.push(segment)
+      if (segments.length > 1 && segments[0][0] === segments.at(-1)!.at(-1)) {
+        segments[0] = [...segments.pop()!, ...segments[0].slice(1)]
+      }
+      for (const run of segments) c.emit(run)
     }
+    layers.push(c.paths.splice(0).filter(p => drawingLength([p]) >= 5))
     level += (0.65 + 0.045 * level + c.random() * 0.3 * c.variation) / c.density
   }
+  const all = layers.flat()
+  const ratio = Math.min(1, c.maxStrokes / all.length, c.maxDrawingLength / drawingLength(all))
+  const count = Math.max(1, Math.floor(layers.length * ratio))
+  for (let i = 0; i < count; i++) c.paths.push(...layers[Math.floor(i * layers.length / count)])
 }

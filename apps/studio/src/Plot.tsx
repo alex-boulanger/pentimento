@@ -1,23 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { registry, type Composition } from '@pentimento/composition'
-import { drawingLength, type Path } from '@pentimento/engine'
+import { travel, drawingLength, type Path } from '@pentimento/engine'
 import { refineUrl } from './navigation'
 import { useGallery, useUndoKeys } from './useGallery'
-import { Choice, Field, Section, millimetres } from './controls'
+import { Choice, Section, millimetres } from './controls'
 import { Sheet } from './Sheet'
 import type { Artwork } from './useProposals'
-
-function travel(paths: Path[]) {
-  let total = 0
-  for (let i = 1; i < paths.length; i++) {
-    const a = paths[i - 1].at(-1)!, b = paths[i][0]
-    total += Math.hypot(b.x - a.x, b.y - a.y)
-  }
-  return total
-}
-
-const budgeted = new Set(['counterweight', 'membranes', 'moire'])
 
 interface Props {
   index: number
@@ -30,7 +19,7 @@ interface Props {
 }
 
 export function Plot({ index, scan, file, paths, status, busy, onExport }: Props) {
-  const { entries, change } = useGallery()
+  const { entries } = useGallery()
   const { config } = entries[index]
   const spec = registry[config.generator.type]
   const [view, setView] = useState<'machine' | 'together'>('machine')
@@ -89,18 +78,6 @@ export function Plot({ index, scan, file, paths, status, busy, onExport }: Props
           <dt><span className="hand-dot" />Hand</dt><dd>{file}</dd>
           <dt><span className="machine-mark" />Machine</dt><dd>{spec.name} <span className="mono">{config.take}</span></dd>
         </dl>
-
-        <Section title="Pen">
-          <Field label="Pen width (mm)" min={0.01} max={1} step={0.01} value={config.pen.width}
-            format={v => v.toFixed(2)}
-            onChange={value => change(index, { ...config, pen: { ...config.pen, width: value } }, 'pen')} />
-          <Field label="Margin (mm)" min={1} max={50} step={0.5} value={config.paper.margin}
-            onChange={value => change(index, { ...config, paper: { ...config.paper, margin: value } }, 'margin')} />
-          {budgeted.has(config.generator.type) && <>
-            <Field label="Drawing budget (mm)" min={200} max={25000} step={50} value={config.maxDrawingLength}
-              onChange={value => change(index, { ...config, maxDrawingLength: value }, 'budget')} />
-          </>}
-        </Section>
 
         <Section title="Plot">
           {facts && <dl className="facts">
