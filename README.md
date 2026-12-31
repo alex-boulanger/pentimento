@@ -42,7 +42,7 @@ Check [alignment and scale on scrap paper](docs/GUIDE.md#ly-drawbot) before plot
 
 ## Extension
 
-In Studio, choose **Drop a scan → Extension** to draw on an existing wash, fill a blank reserve with local LaMa reconstruction, or combine both. Disable both masks to plot the whole scan. Compare Relief, Vortex, Orbit, Displacement and Refraction. Preview optional overlap onto paint before exporting the masked drawing. See the [mask controls](docs/GUIDE.md#extension).
+In Studio, choose **Drop a scan → Extension** to draw on an existing wash, fill a blank reserve with local LaMa reconstruction, or combine both. Disable both masks to plot the whole scan. Compare Relief, Diffusion, Vortex, Orbit, Displacement, Refraction, Caustics and Chromatic Moiré. Preview optional overlap onto paint before exporting the masked drawing. See the [mask controls](docs/GUIDE.md#extension).
 
 Run `pnpm suture` to open a standalone [tape-strip comparison](docs/SUTURE.md). Try the synthetic study or open a local scan to compare two ways of continuing a painted gesture across a reserved strip.
 

@@ -144,7 +144,16 @@ async function run() {
       await button('Analysis').click()
       await button('Readings').click()
       await button('Drawing').click()
-      for (const method of ['Relief', 'Vortex', 'Orbit', 'Displacement', 'Refraction']) {
+      for (const method of [
+        'Relief',
+        'Diffusion',
+        'Vortex',
+        'Orbit',
+        'Displacement',
+        'Caustics',
+        'Chromatic Moiré',
+        'Refraction',
+      ]) {
         await button(method).click()
         const status = page.locator('.dock [role="status"]')
         await page.waitForFunction(
@@ -180,6 +189,33 @@ async function run() {
             await page.locator('svg[aria-label="Pen drawing"]').waitFor()
           }
         }
+        if (method === 'Diffusion') {
+          await button('Inspect watercolor').click()
+          for (const layer of [
+            'Pigment',
+            'Diffusion',
+            'Boundaries',
+            'Deposits',
+            'Direction',
+            'Chromatic variation',
+          ]) {
+            await button(layer).click()
+            await page.getByLabel(layer + ' watercolor', { exact: true }).waitFor()
+            await screenshot('water-' + layer + '-0' + (i + 1))
+          }
+          await button('Overlay').click()
+          await page.getByRole('group', { name: 'Display' }).getByRole('button', { name: 'Mask' }).click()
+          assert.ok(
+            await page.locator('.perception-plane').evaluate((el) => el.style.clipPath.startsWith('polygon')),
+          )
+          await button('Draw diffusion').click()
+          await pen.waitFor()
+          await field('Spread').fill('95')
+          await pen.waitFor()
+          await screenshot('spread-0' + (i + 1))
+          await field('Spread').fill('55')
+          await pen.waitFor()
+        }
         if (method === 'Displacement') {
           for (const shape of ['Parallel', 'Circles', 'Radial', 'Spiral', 'Grid']) {
             await geometry.selectOption(shape)
@@ -194,6 +230,21 @@ async function run() {
             assert.equal(await geometry.inputValue(), 'Spiral')
             assert.equal(await field('Spacing').inputValue(), '4.9')
             await selectField.selectOption('Colour vectors')
+            await pen.waitFor()
+          }
+        }
+        assert.equal(await field('Adaptive density').inputValue(), '0')
+        if (method === 'Caustics' || method === 'Chromatic Moiré') {
+          await field('Adaptive density').fill('85')
+          await pen.waitFor()
+          await screenshot(method + '-dense-0' + (i + 1))
+          if (!i) {
+            if (method === 'Caustics') {
+              await field('Lens radius').fill('9')
+            } else {
+              await button('OKLab').click()
+              await field('Crossing angle').fill('16')
+            }
             await pen.waitFor()
           }
         }
@@ -258,7 +309,10 @@ async function run() {
           for (const format of ['SVG', 'G-code']) {
             await button('Export ' + format).click()
             const save = await page.evaluate(() => window.pentimento.saved.at(-1))
-            assert.equal(save.name, 'pentimento-lama-' + method.toLowerCase())
+            assert.equal(
+              save.name,
+              'pentimento-lama-' + (method === 'Chromatic Moiré' ? 'chromatic-moire' : method.toLowerCase()),
+            )
             assert.match(save.content, format === 'SVG' ? /<polyline/ : /M3 S1000/)
           }
           await button('Back').click()
@@ -428,7 +482,17 @@ async function run() {
     assert.equal(runs, 2)
     assert.equal(await field('Ink budget').count(), 0)
     assert.equal(await page.getByRole('group', { name: 'Viewing distance' }).count(), 0)
-    await button('Relief').click()
+    const generators = page.getByRole('group', { name: 'Generator', exact: true })
+    await page.evaluate(() => document.fonts.ready)
+    assert.equal(await generators.getByRole('button').count(), 8)
+    assert.ok(
+      await generators.getByRole('button').evaluateAll((buttons) =>
+        buttons.every((b) => b.scrollWidth <= b.clientWidth),
+      ),
+    )
+    await button('Relief').focus()
+    await page.keyboard.press('Enter')
+    assert.equal(await button('Relief').getAttribute('aria-pressed'), 'true')
     assert.equal(await field('Offset').inputValue(), '0')
     await field('Offset').press('ArrowLeft')
     assert.equal(await field('Offset').inputValue(), '-0.1')

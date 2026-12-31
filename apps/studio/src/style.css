@@ -2,7 +2,7 @@
 @import "./fonts/familjen-grotesk.css";
 
 /* Layout tokens; the direction block below sets the final values.
-   --hand / --hand-ink are measured from the scan in main.tsx. */
+   --hand / --accent / --accent-ink are measured from the scan in main.tsx. */
 .studio {
   --bg: #131211;
   --table: #0e0d0c;
@@ -790,8 +790,8 @@ a.stage-link:hover {
   --title: 2.55rem;
   --title-weight: 500;
   --sheet-edge: none;
-  --accent: var(--hand, #c9b48a);
-  --accent-ink: var(--hand-ink, #111);
+  --accent: #d1bf9c;
+  --accent-ink: #111;
 }
 .studio input[type="range"]::-webkit-slider-runnable-track {
   background:
@@ -1009,7 +1009,6 @@ a.stage-link:hover {
 .perception-plane { position: absolute; inset: 0; pointer-events: none; }
 .perception-layers { display: flex; flex-wrap: wrap; gap: .3rem; }
 .perception .group > header { margin-bottom: .45rem; }
-.perception .field { margin: 1.25rem 0 .6rem; }
 .perception .inspector-head span, .perception .group header span { color: var(--muted); }
 .tangent-key {
   margin-top: .75rem;
@@ -1023,18 +1022,82 @@ a.stage-link:hover {
 }
 
 
-.perception .choice[aria-label="Experiment"] { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); }
-.perception .choice[aria-label="Experiment"] button { padding:.35rem; }
-.perception .inspector .field { margin:.65rem 0 0; }
-.perception .inspector .check { margin-top:.5rem; }
-
+/* Keep the method picker separate from single-row mode switches. */
+.perception .inspector {
+  --muted: #a4a39e;
+  font: 14px/1.35 var(--ui);
+}
+.perception .inspector-head {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .3rem .6rem;
+  padding-top: 1rem;
+}
+.perception .inspector h1 { font-size: 1.65rem; line-height: 1.12; }
+.perception .inspector-head span,
+.perception .dock [role="status"] { font: 11.5px/1.4 var(--num); }
+.perception .inspector-body { padding-bottom: .6rem; }
+.perception .group { padding-block: .85rem .65rem; }
+.perception .group + .group { border-top: 1px solid var(--line); }
+.perception .group h2 { font-size: 1rem; text-transform: none; }
+.perception .inspector .field { margin: .72rem 0 0; }
+.perception .field output { color: var(--text); align-self: center; }
+.perception .mask-note { margin-top: .65rem; font-size: 13px; }
+.perception .inspector .check { margin-top: .6rem; }
+.perception .inspector .choice {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-radius: 9px;
+  padding: 3px;
+  background: #151515;
+  box-shadow: none;
+}
+.perception .inspector .choice button {
+  min-height: 30px;
+  padding: .2rem .15rem;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.perception .inspector .choice button[aria-pressed="true"] {
+  background: #333;
+  color: var(--text);
+}
+.perception .inspector .choice + .choice { margin-top: .65rem; }
+.perception .inspector .choice:is([aria-label="Analysis tools"],[aria-label="Propagation"]) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.generator-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: .95rem 1.1rem .15rem;
+}
+.generator-picker button {
+  display: flex;
+  align-items: center;
+  gap: .48rem;
+  min-height: 38px;
+  padding: .4rem .55rem;
+  border-radius: 8px;
+  background: var(--raised);
+  color: #d3d1cb;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.generator-picker svg { flex: 0 0 23px; width: 23px; opacity: .8; }
+.generator-picker button:hover { background: #282828; color: var(--text); }
+.generator-picker button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.generator-picker button[aria-pressed="true"] svg { opacity: 1; }
+.perception .choice[aria-label="Analysis tools"] { margin: .9rem 1.1rem 0; }
 .mask-options { display:grid; grid-template-columns: 1fr auto; align-items:center; gap:.6rem; }
 .mask-options label { grid-column:1; }
 
-.perception .choice[aria-label="Analysis tools"] { margin: .55rem 1.1rem 0; }
-.perception .choice[aria-label="Experiment"] button { grid-column:span 2; }
-.perception .choice[aria-label="Experiment"] button:nth-child(n+4) { grid-column:span 3; }
 .perception .field select { width:100%; padding:.38rem; border:1px solid var(--line); background:var(--raised); color:var(--text); }
-.perception .choice[aria-label="Propagation"] { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.perception .choice[aria-label="Analysis tools"] button,
-.perception .choice[aria-label="Analog layer"] button { padding-inline:.25rem; }

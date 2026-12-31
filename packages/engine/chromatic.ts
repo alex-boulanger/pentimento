@@ -13,7 +13,7 @@ const onPaper = (x: number, y: number) => x >= 0 && x <= 210 && y >= 0 && y <= 2
 
 // Parallel sections are anchored at the same pitch as the lab's grid.
 // Extend the rotated lattice far enough to reach all four corners.
-function parallels(pitch: number, angle: number, vertical: boolean) {
+export function parallels(pitch: number, angle: number, vertical: boolean) {
   const { rotate, project } = reserveAxes(angle)
   const corners = [project(105, 148.5), project(-105, 148.5)]
   const across = Math.max(...corners.map((p) => Math.abs(vertical ? p.u : p.v)))

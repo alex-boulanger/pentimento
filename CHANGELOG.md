@@ -6,6 +6,10 @@ Notable changes to Pentimento. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- Watercolor analysis adds six inspectable fields and Diffusion draws the estimated spread of pigment across the painting.
+
+- Extension adds Caustics and Chromatic Moiré. Adaptive density redistributes strokes by pigment intensity across all eight drawing methods.
+
 - Extension remembers offsets for each drawing variant. Smart overlap ranks competing strokes by pigment, edge alignment and crossing direction.
 
 - Analog noise mixes broad pigment, transitions and fine detail for Adaptive waves, chromatic Interference, Relief Height and Displacement.

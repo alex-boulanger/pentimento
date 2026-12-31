@@ -1,3 +1,6 @@
+import { diffusionPaths } from './diffusion'
+import type { Watercolor } from './watercolor'
+import { opticalMethods, caustics, chromaticMoire, adaptDensity } from './optics'
 import { colourMethods, colourPaths, type WaveResponse, type ColourPlanes, type Geometry } from './chromatic'
 import { clamp, sample, smooth, W, H, N } from './raster'
 import { fieldDrawing } from './fields'
@@ -9,11 +12,23 @@ import { optimize } from './optimize'
 
 const { paper, pen } = sutureSettings
 export const experiments = ['Relief', 'Vortex', 'Orbit'] as const
-export const drawingMethods = [...experiments, ...colourMethods] as const
+export const drawingMethods = [
+  'Relief',
+  'Diffusion',
+  'Vortex',
+  'Orbit',
+  ...colourMethods,
+  ...opticalMethods,
+] as const
 export type Experiment = (typeof drawingMethods)[number]
 export const deformations = ['Height', 'Current', 'Gravity'] as const
 export type Deformation = (typeof deformations)[number]
 export interface StudySettings {
+  fronts?: number
+  watercolor?: Watercolor
+  density?: number
+  lensRadius?: number
+  crossing?: number
   response?: WaveResponse
   heightField?: Float32Array
   wavelength?: number
@@ -431,9 +446,16 @@ export function drawStudy(
 ) {
   const { method, scale, amount, allowance, deformation = 'Height' } = settings
   const height = method === 'Relief' && deformation === 'Height'
-  const chromatic = method === 'Displacement' || method === 'Refraction'
+  const optical = method === 'Caustics' || method === 'Chromatic Moiré'
+  const chromatic = optical || method === 'Displacement' || method === 'Refraction'
+  const { density = 0, lensRadius = 8, crossing = 6 } = settings
   if (
     maps.length !== 17 * N ||
+    (settings.fronts !== undefined &&
+      (!Number.isInteger(settings.fronts) || settings.fronts < 6 || settings.fronts > 60)) ||
+    !(density >= -1 && density <= 1) ||
+    !(lensRadius >= 2 && lensRadius <= 15) ||
+    !(crossing >= 1 && crossing <= 45) ||
     (settings.heightField && settings.heightField.length !== N) ||
     !drawingMethods.includes(method) ||
     !deformations.includes(deformation) ||
@@ -460,7 +482,15 @@ export function drawStudy(
   )
     throw Error('Invalid study settings.')
   let marks: Path[]
-  if (chromatic) {
+  if (method === 'Diffusion') marks = diffusionPaths(settings.watercolor, amount, settings.fronts ?? 28)
+  else if (optical) {
+    const { planes, spacing = 1.6, angle = 0 } = settings
+    if (!planes || planes[0].length !== N) throw Error('Missing optical field.')
+    marks =
+      method === 'Caustics'
+        ? caustics(planes[0], amount, spacing, angle, lensRadius)
+        : chromaticMoire(planes, amount, spacing, angle, crossing)
+  } else if (chromatic) {
     marks = colourPaths(
       method,
       settings.planes,
@@ -495,10 +525,14 @@ export function drawStudy(
       )
     }
   }
+  marks = adaptDensity(marks, maps, density)
   // Translate finished curves once. The scan, masks and overlap sampling
   // stay in sheet coordinates. Unoriented drawings use the page vertical.
   if (settings.offset) {
-    const vertical = method === 'Orbit' || (method === 'Displacement' && settings.geometry === 'Circles')
+    const vertical =
+      method === 'Diffusion' ||
+      method === 'Orbit' ||
+      (method === 'Displacement' && settings.geometry === 'Circles')
     const delta = reserveAxes(vertical ? 0 : (settings.angle ?? 0)).rotate(0, settings.offset)
     marks = marks.map((line) => line.map((p) => ({ x: p.x + delta.x, y: p.y + delta.y })))
   }

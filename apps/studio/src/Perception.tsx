@@ -1,3 +1,5 @@
+import { GeneratorPicker } from './GeneratorPicker'
+import { useWatercolor } from './Watercolor'
 import { useColourLab, colourLayers } from './ColourLab'
 import { useId, useEffect, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
@@ -11,7 +13,6 @@ import {
   defaultMix,
   mixAnalog,
   drawingLength,
-  drawingMethods,
   geometries,
   components,
   type Geometry,
@@ -97,7 +98,9 @@ interface Props {
 }
 
 export function Perception({ allowance, file, scan, mask, ink, prediction, step, setStep }: Props) {
-  const [analysis, setAnalysis] = useState<'Readings' | 'Colour lab' | 'Analog noise'>('Readings')
+  const [analysis, setAnalysis] = useState<'Readings' | 'Colour lab' | 'Analog noise' | 'Watercolor'>(
+    'Readings',
+  )
   const [layer, setLayer] = useState<Layer>('Edges')
   const [scale, setScale] = useState<(typeof scales)[number]>('Medium')
   const [view, setView] = useState<(typeof views)[number]>('Sheet')
@@ -144,12 +147,15 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
   const mode = method === 'Relief' ? deformation : method
   const [amounts, setAmounts] = useState({
     Height: 18,
+    Diffusion: 55,
     Current: 65,
     Gravity: 75,
     Vortex: 75,
     Orbit: 65,
     Displacement: 5,
     Refraction: 55,
+    Caustics: 70,
+    'Chromatic Moiré': 75,
   })
   const [angle, setAngle] = useState(0)
   const [offsets, setOffsets] = useState<Record<string, number>>({})
@@ -163,7 +169,15 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
   const [area, setArea] = useState<'Mask' | 'Sheet'>('Mask')
   const drawing = source === 'Drawing'
   const clipId = useId().replace(/:/g, '')
-  const areas = [mask, ink].filter((m): m is Reserve => !!m)
+  const areas = useMemo(() => [mask, ink].filter((m): m is Reserve => !!m), [mask, ink])
+  const [fronts, setFronts] = useState(28)
+  const waterActive = source === 'Analysis' && analysis === 'Watercolor'
+  const diffusion = method === 'Diffusion'
+  const water = useWatercolor(painted, areas, waterActive, waterActive || (drawing && diffusion), () => {
+    setMethod('Diffusion')
+    setSource('Drawing')
+  })
+  const watercolor = diffusion ? water.data : undefined
   const whole = areas.length === 0
   const polygons = areas.map((m) => {
     const { rotate } = reserveAxes(m.angle)
@@ -183,7 +197,12 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
       ? 'url(#' + clipId + ')'
       : 'polygon(' + polygons[0].map(([x, y]) => x * 100 + '% ' + y * 100 + '%').join(',') + ')'
   const labActive = source === 'Analysis' && analysis === 'Colour lab'
-  const chromatic = method === 'Displacement' || method === 'Refraction'
+  const optical = method === 'Caustics' || method === 'Chromatic Moiré'
+  const chromatic = optical || method === 'Displacement' || method === 'Refraction'
+  const [lensRadius, setLensRadius] = useState(8)
+  const [crossing, setCrossing] = useState(6)
+  const [axes, setAxes] = useState<'Palette' | 'OKLab'>('Palette')
+  const [opticalPitch, setOpticalPitch] = useState({ Caustics: 1.7, 'Chromatic Moiré': 2.5 })
   const [geometry, setGeometry] = useState<Geometry>('Grid')
   const [field, setField] = useState<ColourLayer>('Colour vectors')
   const [colourScale, setColourScale] = useState<typeof scale>('Medium')
@@ -193,6 +212,8 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
   const [waveMode, setWaveMode] = useState<(typeof propagation)[number]>('Adaptive')
   const offsetKey = method === 'Refraction' ? waveMode : method === 'Displacement' ? geometry : mode
   const offset = offsets[offsetKey] ?? 0
+  const [densities, setDensities] = useState<Record<string, number>>({})
+  const density = densities[offsetKey] ?? 0
   const [mix, setMix] = useState(defaultMix)
   const [adaptation, setAdaptation] = useState(80)
   const [heightMix, setHeightMix] = useState(false)
@@ -201,7 +222,9 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
   const analogActive = source === 'Analysis' && analysis === 'Analog noise'
   const adaptive = method === 'Refraction' && (waveMode === 'Adaptive' || waveMode === 'Interference')
   const useField =
-    (method === 'Refraction' && waveMode === 'Adaptive') || (method === 'Displacement' && gridMix)
+    method === 'Caustics' ||
+    (method === 'Refraction' && waveMode === 'Adaptive') ||
+    (method === 'Displacement' && gridMix)
   const usesMix = adaptive || useField || (mode === 'Height' && heightMix)
   const needsColour = chromatic && !useField
   const bands = useMemo(() => maps && analogBands(maps), [maps])
@@ -264,11 +287,21 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
       useField && mixed
         ? ([mixed.field] as const)
         : needsColour && lab.data
-          ? components(lab.data, adaptive ? 'Palette vectors' : field)
+          ? components(
+              lab.data,
+              method === 'Chromatic Moiré'
+                ? axes === 'Palette'
+                  ? 'Palette vectors'
+                  : 'Colour vectors'
+                : adaptive
+                  ? 'Palette vectors'
+                  : field,
+            )
           : undefined,
-    [useField, mixed, needsColour, lab.data, field, adaptive],
+    [useField, mixed, needsColour, lab.data, field, adaptive, method, axes],
   )
   function drawGrid() {
+    setDensities((prev) => ({ ...prev, Grid: 0 }))
     setGridMix(false)
     setOffsets((prev) => ({ ...prev, Grid: 0 }))
     setField(lab.layer)
@@ -290,7 +323,18 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
       scale: index,
       allowance,
       angle: chromatic ? colourAngle : angle,
-      spacing: method === 'Displacement' ? pitch : method === 'Refraction' ? rayPitch : spacing,
+      density: density / 100,
+      lensRadius,
+      crossing,
+      watercolor,
+      fronts,
+      spacing: optical
+        ? opticalPitch[method]
+        : method === 'Displacement'
+          ? pitch
+          : method === 'Refraction'
+            ? rayPitch
+            : spacing,
       geometry,
       wavelength: waveMode === 'Rays' ? 0 : wavelength,
       heightField: mode === 'Height' && heightMix ? mixed?.field : undefined,
@@ -313,6 +357,14 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
     [
       method,
       chromatic,
+      watercolor,
+      fronts,
+      diffusion,
+      optical,
+      opticalPitch,
+      density,
+      lensRadius,
+      crossing,
       heightMix,
       mixed,
       adaptive,
@@ -347,7 +399,7 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
   }>()
   const ready = result?.request === request && result.maps === maps ? result : undefined
   useEffect(() => {
-    if (!drawing || !maps || ready || (chromatic && !planes)) return
+    if (!drawing || !maps || ready || (chromatic && !planes) || (diffusion && !watercolor)) return
     let worker: Worker | undefined,
       active = true
     const timer = setTimeout(async () => {
@@ -370,7 +422,7 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
       clearTimeout(timer)
       worker?.terminate()
     }
-  }, [drawing, maps, mask, ink, request, ready, chromatic, planes])
+  }, [drawing, maps, mask, ink, request, ready, chromatic, planes, diffusion, watercolor])
   const tails = ready?.data?.tails ?? []
   const job = ready?.data?.job
   const paths = area === 'Sheet' ? ready?.data?.sheet : job?.paths
@@ -379,14 +431,16 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
     [painted, maps, layer, index, sensitivity, view],
   )
   const region = whole ? 'Whole sheet' : areas.length === 2 ? 'Both masks' : mask ? 'Reserve' : 'Paint mask'
-  const origin = mask ? 'LaMa' : 'Original scan'
+  const origin = mask ? 'LaMa' : 'Scan'
   const image =
     source === 'Reconstruction' || (drawing && mask && showWash)
       ? painted
       : source === 'Analysis'
-        ? analogActive
-          ? analogImage
-          : study
+        ? waterActive
+          ? water.image
+          : analogActive
+            ? analogImage
+            : study
         : undefined
   if (step === 'Plot' && job)
     return (
@@ -409,7 +463,10 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
             job,
             sutureSettings,
             format,
-            'pentimento-' + (mask ? 'lama' : 'scan') + '-' + method.toLowerCase(),
+            'pentimento-' +
+              (mask ? 'lama' : 'scan') +
+              '-' +
+              (method === 'Chromatic Moiré' ? 'chromatic-moire' : method.toLowerCase()),
           )
         }
       />
@@ -469,17 +526,21 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
                   style={{
                     opacity: drawing ? 0.7 : 1,
                     clipPath:
-                      source === 'Analysis' && !analogActive && view === 'Mask' ? maskClip : undefined,
+                      source === 'Analysis' && !analogActive && (waterActive ? water.view : view) === 'Mask'
+                        ? maskClip
+                        : undefined,
                   }}
                 >
                   <Picture
                     image={image}
                     label={
-                      analogActive
-                        ? 'Analog noise study'
-                        : source === 'Analysis'
-                          ? layer + ' study'
-                          : 'Reconstructed painting'
+                      waterActive
+                        ? water.layer + ' watercolor'
+                        : analogActive
+                          ? 'Analog noise study'
+                          : source === 'Analysis'
+                            ? layer + ' study'
+                            : 'Reconstructed painting'
                     }
                   />
                 </div>
@@ -505,7 +566,7 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
       <aside className="inspector">
         <div className="inspector-body">
           <header className="inspector-head">
-            <h1>{drawing ? method : 'Perception'}</h1>
+            <h1>{drawing ? 'Generator' : 'Perception'}</h1>
             <span>{origin + (drawing ? ' · 0.2 mm pen' : ' · Preview only')}</span>
           </header>
           {error ? (
@@ -521,8 +582,8 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
             </p>
           ) : drawing ? (
             <>
-              <Section title="Drawing">
-                <Choice label="Experiment" options={drawingMethods} value={method} onChange={setMethod} />
+              <GeneratorPicker value={method} onChange={setMethod} />
+              <Section title={method}>
                 {method === 'Relief' && (
                   <Choice
                     label="Deformation"
@@ -531,7 +592,37 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
                     onChange={setDeformation}
                   />
                 )}
-                {chromatic && (
+                {method === 'Caustics' && (
+                  <Field
+                    label="Lens radius"
+                    value={lensRadius}
+                    min={2}
+                    max={15}
+                    step={0.5}
+                    format={mm}
+                    onChange={setLensRadius}
+                  />
+                )}
+                {method === 'Chromatic Moiré' && (
+                  <>
+                    <Choice
+                      label="Colour axes"
+                      options={['Palette', 'OKLab'] as const}
+                      value={axes}
+                      onChange={setAxes}
+                    />
+                    <Field
+                      label="Crossing angle"
+                      value={crossing}
+                      min={1}
+                      max={45}
+                      step={1}
+                      format={(v) => v + '°'}
+                      onChange={setCrossing}
+                    />
+                  </>
+                )}
+                {chromatic && !optical && (
                   <>
                     {method === 'Refraction' && (
                       <Choice
@@ -588,11 +679,17 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
                   <p className="mask-note">
                     {
                       {
+                        Diffusion:
+                          'Pigment spreads along wet washes and slows at drying edges. Each line records a later, lighter front.',
+                        Caustics:
+                          'The wash acts as a lens. Focus pulls lines into folds around pigment changes. Negative focus reverses the pull.',
+                        'Chromatic Moiré':
+                          'Each colour axis bends one set of lines. Smaller crossing angles spread the interference bands farther apart.',
                         Vortex: 'Bend the flow along changes in pigment. Angle sets the incoming direction.',
                         Orbit:
                           'Start with concentric rings. Dark washes push them outward and pale washes pull them inward.',
                         Height:
-                          'Lift or invert the folds around the local wash. Horizontal shift moves darker areas along the lines.',
+                          'Height follows local contrast. Use negative values to invert the folds.',
                         Current:
                           'Blend the direction of painted edges with the changing intensity of the wash.',
                         Gravity:
@@ -605,17 +702,18 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
                   label={
                     {
                       Height: 'Height',
+                      Diffusion: 'Spread',
                       Current: 'Bend',
                       Gravity: 'Pull',
+                      Caustics: 'Focus',
+                      'Chromatic Moiré': 'Warp',
                       Vortex: 'Swirl',
                       Orbit: 'Distortion',
                       Displacement: 'Displacement',
                       Refraction: waveMode === 'Rays' ? 'Bending' : 'Amplitude',
                     }[mode]
                   }
-                  min={
-                    mode === 'Height' ? -60 : mode === 'Displacement' ? -15 : mode === 'Refraction' ? -100 : 0
-                  }
+                  min={mode === 'Height' ? -60 : mode === 'Displacement' ? -15 : chromatic ? -100 : 0}
                   max={mode === 'Height' ? 60 : mode === 'Displacement' ? 15 : 100}
                   step={mode === 'Displacement' ? 0.5 : 1}
                   value={amount}
@@ -688,28 +786,69 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
                     />
                   </>
                 )}
-                {method !== 'Orbit' && !(method === 'Displacement' && geometry === 'Circles') && (
+                {diffusion && (
+                  <>
+                    {water.retry}
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        setAnalysis('Watercolor')
+                        setSource('Analysis')
+                      }}
+                    >
+                      Inspect watercolor
+                    </button>
+                  </>
+                )}
+                {!diffusion &&
+                  method !== 'Orbit' &&
+                  !(method === 'Displacement' && geometry === 'Circles') && (
+                    <Field
+                      label="Angle"
+                      min={chromatic ? -180 : -90}
+                      max={chromatic ? 180 : 90}
+                      step={1}
+                      value={chromatic ? colourAngle : angle}
+                      format={(v) => v + '°'}
+                      onChange={chromatic ? setColourAngle : setAngle}
+                    />
+                  )}
+                {diffusion ? (
+                  <Field label="Fronts" min={6} max={60} step={1} value={fronts} onChange={setFronts} />
+                ) : (
                   <Field
-                    label="Angle"
-                    min={chromatic ? -180 : -90}
-                    max={chromatic ? 180 : 90}
-                    step={1}
-                    value={chromatic ? colourAngle : angle}
-                    format={(v) => v + '°'}
-                    onChange={chromatic ? setColourAngle : setAngle}
+                    label="Spacing"
+                    min={method === 'Displacement' ? 1 : 0.5}
+                    max={chromatic ? 14 : 5}
+                    step={0.1}
+                    value={request.spacing}
+                    format={mm}
+                    onChange={
+                      optical
+                        ? (v) => setOpticalPitch((prev) => ({ ...prev, [method]: v }))
+                        : method === 'Displacement'
+                          ? setPitch
+                          : method === 'Refraction'
+                            ? setRayPitch
+                            : setSpacing
+                    }
                   />
                 )}
                 <Field
-                  label="Spacing"
-                  min={method === 'Displacement' ? 1 : 0.5}
-                  max={chromatic ? 14 : 5}
-                  step={0.1}
-                  value={request.spacing}
-                  format={mm}
-                  onChange={
-                    method === 'Displacement' ? setPitch : method === 'Refraction' ? setRayPitch : setSpacing
-                  }
+                  label="Adaptive density"
+                  min={-100}
+                  max={100}
+                  step={1}
+                  value={density}
+                  format={(v) => (v ? v + '%' : 'Off')}
+                  onChange={(v) => setDensities((prev) => ({ ...prev, [offsetKey]: v }))}
                 />
+                {density !== 0 && (
+                  <p className="mask-note">
+                    Lines gather in {density > 0 ? 'dark washes' : 'pale areas'}.{' '}
+                    {!diffusion && 'Spacing sets the starting distance.'}
+                  </p>
+                )}
                 <Field
                   label="Offset"
                   min={-10}
@@ -731,7 +870,7 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
                 )}
               </Section>
               {usesMix && mixer}
-              {mode !== 'Height' && !useField && (
+              {!diffusion && mode !== 'Height' && !useField && (
                 <Section title={chromatic ? 'Smoothing' : 'Scale'}>
                   <Choice
                     label="Scale"
@@ -812,14 +951,16 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
             <>
               <Choice
                 label="Analysis tools"
-                options={['Readings', 'Colour lab', 'Analog noise'] as const}
+                options={['Watercolor', 'Readings', 'Colour lab', 'Analog noise'] as const}
                 value={analysis}
                 onChange={(v) => {
                   setAnalysis(v)
                   setSource('Analysis')
                 }}
               />
-              {analogActive ? (
+              {waterActive ? (
+                water.controls
+              ) : analogActive ? (
                 <>
                   <Section title="Field">
                     <Choice
@@ -942,7 +1083,11 @@ export function Perception({ allowance, file, scan, mask, ink, prediction, step,
         {drawing && maps && (
           <div className="dock">
             <p role="status">
-              {(needsColour && lab.error ? lab.error : ready?.error) ??
+              {(diffusion && water.error
+                ? water.error
+                : needsColour && lab.error
+                  ? lab.error
+                  : ready?.error) ??
                 (!ready
                   ? 'Drawing…'
                   : paths?.length

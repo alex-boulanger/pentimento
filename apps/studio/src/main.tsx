@@ -109,7 +109,7 @@ function Studio() {
   }
 
   return <div className="studio"
-    style={{ '--hand': hand?.colour, '--hand-ink': hand?.ink } as CSSProperties}
+    style={{ '--hand': hand?.colour, '--accent': hand?.accent, '--accent-ink': hand?.ink } as CSSProperties}
     onDragEnter={event => {
       if (!event.dataTransfer.types.includes('Files')) return
       event.preventDefault()
