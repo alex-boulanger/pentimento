@@ -134,9 +134,9 @@ function Studio() {
     <header className="topbar">
       <Link to="/" className="wordmark">Pentimento</Link>
       <nav aria-label="Studio" className="stages">
-        {extension ? (['Mask','Proposals','Refine','Plot'] as const).map((name,i) =>
+        {extension ? (['Mask','Draw','Plot'] as const).map((name,i) =>
           <button key={name} className="stage-link" aria-current={step === name ? 'page' : undefined}
-            disabled={i > (step === 'Mask' ? 0 : step === 'Proposals' ? 1 : step === 'Refine' ? 2 : 3)}
+            disabled={i > (step === 'Mask' ? 0 : step === 'Draw' ? 1 : 2)}
             onClick={() => setStep(name)}>{name}</button>) : stages.map(s => {
           const to = reachable[s.id]
           return to ? <NavLink key={s.id} to={to} aria-current={stage === s.id ? 'page' : undefined}
@@ -156,7 +156,7 @@ function Studio() {
       {!file || !view ? (file && !error
         ? <div className="loading"><p role="status" className="mono">Analysing</p></div>
         : <Welcome error={error} open={open} />)
-        : extension ? <Extension key={file.name} scan={view} file={file.name} open={open} step={step} setStep={setStep}/>
+        : extension ? <Extension key={file.name} scan={view} file={file} open={open} step={step} setStep={setStep}/>
         : stage === 'scan' ? <ScanStage open={open} scan={view} config={entries[0].config} file={file.name}
           settings={settings} setSettings={setSettings} status={status} ready={ready} total={entries.length} />
         : stage === 'proposals' || selected === null ? <Proposals scan={view} results={results} />

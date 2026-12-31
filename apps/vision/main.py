@@ -33,11 +33,7 @@ def fields(image: np.ndarray, sigma: float) -> tuple[np.ndarray, np.ndarray]:
     return tangent, cv2.convertScaleAbs(smooth, alpha=255)
 
 
-def analyze(data: bytes, resolution=768, scale=1, x=0.5, y=0.5, smoothing=1):
-    if resolution not in (768, 1536, 3072) or not (
-        1 <= scale <= 4 and 0 <= x <= 1 and 0 <= y <= 1 and 0.25 <= smoothing <= 5
-    ):
-        raise ValueError("Invalid analysis settings.")
+def decode(data):
     if len(data) > MAX_BYTES:
         raise ValueError("Scan exceeds 64 MiB.")
     if not data.startswith((b"\x89PNG", b"\xff\xd8", b"II*\0", b"MM\0*")):
@@ -48,6 +44,15 @@ def analyze(data: bytes, resolution=768, scale=1, x=0.5, y=0.5, smoothing=1):
         image = None
     if image is None:
         raise ValueError("Cannot decode scan. Use a valid image under 50 MP.")
+    return image
+
+
+def analyze(data: bytes, resolution=768, scale=1, x=0.5, y=0.5, smoothing=1):
+    if resolution not in (768, 1536, 3072) or not (
+        1 <= scale <= 4 and 0 <= x <= 1 and 0 <= y <= 1 and 0.25 <= smoothing <= 5
+    ):
+        raise ValueError("Invalid analysis settings.")
+    image = decode(data)
     image = crop_a4(image, scale, x, y)
     height = int(resolution)
     width = round(height * 210 / 297)
@@ -69,7 +74,23 @@ def serve(source, sink):
         if len(data) != size:
             return
         try:
-            result = analyze(data, **settings)
+            action = settings.pop("lama", None)
+            if settings.pop("perception", False):
+                from perception import perception
+                result = perception(data)
+            elif action is None:
+                result = analyze(data, **settings)
+            else:
+                try:
+                    import lama
+                    if action == "run":
+                        result = lama.reconstruct(crop_a4(decode(data), 1, 0.5, 0.5), settings["mask"])
+                    elif action in ("check", "status", "download", "cancel"):
+                        result = lama.model.control(action)
+                    else:
+                        raise ValueError("Invalid LaMa command.")
+                except Exception as error:
+                    raise ValueError(f"LaMa unavailable. {error}") from error
             length = len(result)
         except ValueError as error:
             result = str(error).encode()
@@ -81,4 +102,8 @@ def serve(source, sink):
 
 
 if __name__ == "__main__":
-    serve(sys.stdin.buffer, sys.stdout.buffer)
+    try:
+        serve(sys.stdin.buffer, sys.stdout.buffer)
+    finally:
+        if "lama" in sys.modules:
+            sys.modules["lama"].model.control("cancel")

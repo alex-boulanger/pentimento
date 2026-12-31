@@ -3,7 +3,12 @@ name = "pentimento-vision"
 version = "0.1.0"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["opencv-python-headless>=4.12", "numpy>=2.2"]
+dependencies = [
+    "opencv-python-headless>=4.12",
+    "numpy>=2.2",
+    "onnxruntime>=1.20,<2",
+    "certifi>=2026.11.20",
+]
 
 [dependency-groups]
 desktop = [

@@ -35,7 +35,7 @@ export function GenerationDialog({ dropped, choose, cancel }: Props) {
             {[0,4,8].map(i => <path key={i} d={`M14 ${20+i} q18 0 28 20`} fill="none"/>)}
           </g>
         </svg>
-        <span><strong>Extension</strong>Continue the painting inside a masked area.</span>
+        <span><strong>Extension <small className="ai-tag">AI</small></strong>Draw over paint, reconstruct a blank area with LaMa, or combine both.</span>
       </button>
       <button className="text-button" onClick={cancel}>Cancel</button>
     </div>

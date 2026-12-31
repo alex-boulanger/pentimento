@@ -8,7 +8,7 @@ const norm = (c: Colour) => Math.hypot(...c) / Math.sqrt(3)
 const unit = (v: number) => Math.max(0, Math.min(1, v))
 export type ExtensionAnalysis = ReturnType<typeof analyzeExtension>
 
-export function analyzeExtension(scan: Scan, mask: Reserve) {
+export function analyzeExtension(scan: Scan, mask: Reserve, prediction?: Scan) {
   const { width, height, data } = scan
   if (
     !width ||
@@ -174,6 +174,26 @@ export function analyzeExtension(scan: Scan, mask: Reserve) {
     gy += q.confidence * Math.sin(2 * q.angle)
   }
   const axis = Math.hypot(gx, gy) > 0.01 ? Math.atan2(gy, gx) / 2 : (mask.angle * Math.PI) / 180
+  // The prediction is a second, explicitly selected source of evidence.
+  // Never use it to calibrate the paper, observe an arrival or allow overlap.
+  const reconstructed = prediction ? toneField(prediction, frame, weight) : () => undefined
+  function interior(p: Point) {
+    const tone = reconstructed(p.x, p.y)
+    if (tone === undefined) return
+    let xx = 0,
+      yy = 0,
+      xy = 0
+    for (const d of [0.8, 2, 4]) {
+      const dx = (reconstructed(p.x + d, p.y) ?? tone) - (reconstructed(p.x - d, p.y) ?? tone)
+      const dy = (reconstructed(p.x, p.y + d) ?? tone) - (reconstructed(p.x, p.y - d) ?? tone)
+      xx += dx * dx
+      yy += dy * dy
+      xy += dx * dy
+    }
+    const angle = Math.atan2(-2 * xy, yy - xx) / 2
+    const confidence = Math.hypot(xx - yy, 2 * xy) / (xx + yy + 0.006)
+    return { tone, angle, confidence, texture: unit(Math.sqrt(xx + yy)) }
+  }
   // Project each boundary observation preferentially along its gesture.
   // Doubled angles allow opposite tangents to reinforce each other.
   function predict(p: Point) {
@@ -195,6 +215,16 @@ export function analyzeExtension(scan: Scan, mask: Reserve) {
       scale += w * q.scale
       tx += w * q.confidence * (q.dx * q.dx - q.dy * q.dy)
       ty += w * q.confidence * 2 * q.dx * q.dy
+    }
+    const fill = interior(p)
+    const blend = fill
+      ? 0.8 * unit(Math.min(a - Math.abs(frame.along(p.x, p.y)), b - Math.abs(frame.across(p.x, p.y))) / 4)
+      : 0
+    if (fill) {
+      tone = tone * (1 - blend) + fill.tone * mass * blend
+      texture = texture * (1 - blend) + fill.texture * mass * blend
+      tx = tx * (1 - blend) + fill.confidence * Math.cos(2 * fill.angle) * mass * blend
+      ty = ty * (1 - blend) + fill.confidence * Math.sin(2 * fill.angle) * mass * blend
     }
     return {
       tone: tone / mass,
@@ -259,8 +289,17 @@ export function analyzeExtension(scan: Scan, mask: Reserve) {
         back = -(x * q.dx + y * q.dy) / d
       if (forward < 0.7 || back < 0.5) continue
       const colour = norm(q.rgb.map((v, k) => v - start.rgb[k]) as Colour) / 100
+      const middle = prediction ? at({ x: start.x + x / 2, y: start.y + y / 2 }) : undefined
+      const deviation = middle
+        ? Math.abs(middle.tone - (q.tone + start.tone) / 2) * 0.45 +
+          middle.confidence * Math.abs(Math.sin(middle.angle - Math.atan2(y, x))) * 0.35
+        : 0
       const cost =
-        (1 - forward) * 2.5 + (1 - back) * 1.5 + colour * 0.68 + 0.12 * Math.abs(q.texture - start.texture)
+        deviation +
+        (1 - forward) * 2.5 +
+        (1 - back) * 1.5 +
+        colour * 0.68 +
+        0.12 * Math.abs(q.texture - start.texture)
       if (cost < best) {
         best = cost
         end = q
@@ -268,5 +307,88 @@ export function analyzeExtension(scan: Scan, mask: Reserve) {
     }
     return { start, end, confidence: 1 - best }
   })
-  return { mask, frame, at, axis, arrivals, gestures, pigment, normalize, grid, cols, rows }
+  // Follow the closest tonal continuation through the interior. The envelope
+  // vanishes with zero slope at both banks so observed tangents stay intact.
+  function follow(p: Point, t: number, start: (typeof entries)[number], end: (typeof entries)[number]) {
+    if (!prediction) return p
+    const x = end.x - start.x,
+      y = end.y - start.y,
+      d = Math.hypot(x, y)
+    const radius = Math.min(12, d * 0.14)
+    const target = start.tone * (1 - t) + end.tone * t
+    let sum = 0,
+      moment = 0
+    for (let i = -6; i <= 6; i++) {
+      const delta = (radius * i) / 6
+      const value = reconstructed(p.x - (delta * y) / d, p.y + (delta * x) / d)
+      if (value === undefined) continue
+      const w = Math.exp(-Math.abs(target - value) * 10 - (i * i) / 36)
+      sum += w
+      moment += delta * w
+    }
+    const shift = sum ? (moment / sum) * 16 * t * t * (1 - t) * (1 - t) : 0
+    return { x: p.x - (shift * y) / d, y: p.y + (shift * x) / d }
+  }
+  return {
+    mask,
+    frame,
+    at,
+    axis,
+    arrivals,
+    gestures,
+    pigment,
+    normalize,
+    grid,
+    cols,
+    rows,
+    follow,
+    reconstructed,
+    prediction,
+  }
+}
+
+// Smooth at paper scale so pixel noise cannot steer the pen. Blur the support
+// separately to exclude pixels outside the rotated opening at its edges.
+function toneField(image: Scan, frame: ReturnType<typeof stripFrame>, weight: (rgb: Colour) => number) {
+  const cols = 211,
+    rows = 298
+  const values = new Float32Array(cols * rows),
+    support = new Float32Array(cols * rows)
+  const { width, height, data } = image
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      if (!frame.contains(x, y)) continue
+      const n =
+        4 *
+        (Math.min(height - 1, Math.floor((y * height) / 297)) * width +
+          Math.min(width - 1, Math.floor((x * width) / 210)))
+      values[y * cols + x] = weight([255 - data[n], 255 - data[n + 1], 255 - data[n + 2]])
+      support[y * cols + x] = 1
+    }
+  const kernel = Array.from({ length: 6 }, (_, d) => Math.exp((-d * d) / 5))
+  for (const field of [values, support]) {
+    for (const stride of [1, cols]) {
+      const source = field.slice()
+      for (let i = 0; i < field.length; i++) {
+        const pos = stride === 1 ? i % cols : Math.floor(i / cols)
+        const limit = stride === 1 ? cols : rows
+        for (let d = 1; d < kernel.length; d++) {
+          if (pos >= d) field[i] += source[i - d * stride] * kernel[d]
+          if (pos + d < limit) field[i] += source[i + d * stride] * kernel[d]
+        }
+      }
+    }
+  }
+  return (x: number, y: number) => {
+    if (!frame.contains(x, y) || x < 0 || y < 0 || x > 210 || y > 297) return
+    const i = Math.min(209, Math.floor(x)),
+      j = Math.min(296, Math.floor(y)),
+      k = j * cols + i
+    const u = x - i,
+      v = y - j
+    const sample = (a: Float32Array) =>
+      (1 - v) * ((1 - u) * a[k] + u * a[k + 1]) + v * ((1 - u) * a[k + cols] + u * a[k + cols + 1])
+    const mass = sample(support)
+    return mass ? sample(values) / mass : undefined
+  }
 }

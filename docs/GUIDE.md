@@ -6,35 +6,81 @@ Click **Drop a scan** to choose a mode before opening a file. If you drag a file
 
 ## Extension
 
-Use **Extension** for a rectangular area left blank on the painting. Check the centred portrait A4 crop against the physical sheet before plotting.
+Choose **Extension** to use the painting as a field for pen strokes. Check the centred portrait A4 crop against the physical sheet before plotting. Both masks are optional.
 
-1. Drag the centred rectangle onto the blank paper. Drag a corner to resize it and the handle above it to rotate. **Reset** restores the centred 80 × 140 mm rectangle. For an enclosed white rectangle, try **Detect white area** and click inside it.
-2. Set the registration allowance. The dashed inset includes this allowance and the pen radius. Select **Use mask**.
-3. Compare the five proposals in **Detail** or **Sheet**. **Original** hides the pen work. **Keep** protects a take from **Redraw all**. Selecting a card opens **Refine**. Return to **All proposals** to compare your changes. Moving or resizing the mask starts a fresh set of takes.
-4. **Overlap** defaults to 2 mm. Up to eight supported stroke ends can cross onto paint. Adjust each proposal from 0 to 8 mm. Zero keeps all pen centres inside the registration inset. The limit includes the pen radius in the digital drawing. Check physical registration on scrap paper first.
-5. Use **Variation** (default 12%) to adjust fine pen movement. **Take** changes that detail while keeping the main gestures, endpoints and spacing decisions fixed. At 0% all takes produce the same geometry. Choose **Plot** and inspect **On the scan** before exporting SVG or G-code. Both exports contain the final pen strokes, including any overlap.
+| Reconstruct blank area | Draw on paint | Where the pen draws |
+| --- | --- | --- |
+| On | Off | Inside the teal reserve, using LaMa’s reconstruction. This is the default. |
+| Off | On | Inside the orange rectangle, using the original scan. |
+| On | On | Across both areas. Only the teal reserve is reconstructed. Overlapping areas are drawn once. |
+| Off | Off | Across the whole sheet within the paper margin, using the original scan. |
 
-### Extension methods
+1. Enable the areas you want. When both are on, choose **Edit reserve** or **Edit paint**. Drag the selected rectangle to move, its corners to resize, and the round handle to rotate. **Reset** centres the active rectangle. To find an enclosed reserve, select **Detect white area** and click inside it.
+2. The dashed inset includes registration allowance and pen radius. Both selections use the same allowance. Turn both masks off for **Use whole sheet**.
+3. Continue to **Draw**. One drawing is generated from the entire painting and clipped to the selected areas. Try **Relief**, **Vortex**, **Orbit**, **Displacement** and **Refraction**. **Reconstruction** is available when LaMa filled a reserve. Paint-only and whole-sheet jobs skip LaMa and its download.
+4. Review the plot and export SVG or G-code. Use **Edit mask** to change the selection. Moving the orange rectangle keeps the cached reconstruction for the same scan and reserve.
 
-| Proposal | What to look for |
+### Local reconstruction
+
+Extension uses LaMa on your Mac. Confirm the 208 MB model download from [Hugging Face](https://huggingface.co/Carve/LaMa-ONNX) on first use. The dialog shows progress and lets you cancel or retry. Studio verifies and caches the model for offline use. Cancelling leaves the mask in place. The scan stays on your Mac. Large openings can lose detail in the 512 × 512 model input.
+
+### Explore Perception
+
+In **Draw**, select **Analysis** to inspect the completed sheet. Choose **Drawing** to return to the pen preview.
+
+1. Switch between **Original**, **Reconstruction** and **Analysis** while keeping the same zoom. Drag to pan and double-click to fit the sheet.
+2. Start with **Edges** at **Medium** (1.5 mm). Try **Fine** (0.5 mm) for small deposits and **Broad** (4 mm) for large washes. **Persistent** combines evidence from all three scales.
+3. Compare **Lightness** and **Colour** to separate brightness transitions from changes in hue or saturation. **Ridges** highlights the centres of dark deposits. In **Direction**, hue indicates the orientation along an edge. **Intensity** shows relative darkness across the sheet.
+4. **Sheet** shows the map on white. **Mask** reveals it inside the opening on the original scan. **Overlay** places the map over the reconstruction. Increase **Sensitivity** to reveal faint marks. **Reset** returns to the medium edge map.
+
+Each map adapts to the contrast of this sheet. Darkness is relative within a map. Paper margins, grain and small differences along the reconstructed seam can all register as edges. Compare against the reconstruction before interpreting a straight line as pigment.
+
+### Colour lab
+
+Open **Draw → Analysis → Colour lab** after reconstruction. With reconstruction disabled the lab uses the original scan. These previews leave the drawing and exports unchanged. Start with **On wash** and compare **Colour vectors** with **Palette vectors** on the same scan.
+
+- **Colour vectors** moves points horizontally along OKLab’s green-to-red axis and vertically along its blue-to-yellow axis. **Palette vectors** centres the colours on the painting’s average and rotates those directions to follow its two main axes of colour variation. The percentage tells you how much variation the first axis captures.
+- **Lightness** and **Chroma** separate brightness from colour intensity. **Axis a**, **Axis b**, **Palette 1** and **Palette 2** isolate each signed component.
+- **Colour distance** compares the local wash to its surroundings in all three OKLab dimensions. **Local contrast** compares only lightness. If a boundary appears in the first and disappears in the second, colour is carrying that edge. **Structure** combines fine detail and broader changes.
+- Use **Field** to inspect values. **Grid** shows the geometry alone. **On wash** places it on the reconstructed painting. Scalar fields move points vertically. Vector fields move points in two dimensions.
+- Set **Displacement** to zero for a regular grid, then increase or invert it. **Grid spacing** sets the distance in millimetres before deformation. **Inside mask only** clips the preview to the reserve. **Scale** adjusts smoothing independently of the drawing controls.
+
+Choose **Draw this grid** to transfer the field, smoothing scale, spacing and signed displacement to Drawing at 0°. Drawing applies the active masks, registration inset, overlap and pen margin before export. The lab preview can include lines that fall outside those limits.
+
+### Analog noise
+
+Open **Analysis → Analog noise** to inspect **Macro** (broad pigment), **Medium** (transitions) and **Micro** (fine deposits). Blue shows positive detail and orange shows negative detail. The sliders change **Mix**. Individual layers always show their original signal. Start at 85%, 65% and 20%. For a softer result, reduce Micro first.
+
+Choose **Draw adaptive waves** to use the mix. In Drawing, **Inspect mix** returns to the analysis. Switch back with **Drawing** to preserve your selected method. **Use analog noise** also feeds the same mix into Relief Height or Displacement. The settings are shared for the current drawing session.
+
+### Draw from Perception
+
+The first calculation uses the completed painting across the full sheet. The original scan remains available throughout. All five drawings use the same 0.2 mm pen.
+
+| Experiment | Adjustment |
 | --- | --- |
-| Imprint | Clusters of broken strokes responding to brush size and local texture. Adjust presence, fragmentation and texture. |
-| Hatching | Shorter, closely spaced passages in dense paint. Adjust density, contrast and the influence of local directions. |
-| Undercurrent | Longer gestures that follow changes in local direction. Flow controls how many curves compete for space, curvature adjusts their bends and persistence sets how far they travel. |
-| Transcription | Grouped contours of the estimated wash. Adjust tonal bands, reach and spacing. |
-| Suture | **All edges** pairs marks by direction and colour around the rectangle. Strokes travel in small groups between the selected anchors. Inspect **Show anchors**. The earlier **Local tangents** and **Whole sheet** modes match two opposite edges. |
+| Relief · Height | **Height** lifts dark folds up to a nominal 60 mm. Use negative values to invert the terrain. **Smoothing** softens fine ripples. **Horizontal shift** moves darker areas along the lines. |
+| Relief · Current | **Bend** steers long lines along the painting’s edge directions. **Wash influence** blends from edge direction at zero to variations in pigment intensity at 100%. The same settings reproduce the same curves. |
+| Relief · Gravity | **Pull** draws neighbouring lines toward darker pigment in two dimensions. A broader scale spreads the attraction over a larger area. |
+| Vortex | **Swirl** turns the flow along changes in pigment. Flat washes leave the flow straight. **Angle** rotates the incoming flow. |
+| Orbit | At zero **Distortion**, rings share the centre of the sheet. Increase distortion to push the rings outward in darker washes and inward in lighter ones. |
+| Displacement | Pick **Parallel**, **Grid**, **Circles**, **Spiral** or **Radial**. Adjust displacement from −15 to 15 mm. Scalar fields lift lines, expand rings or push spokes sideways. Vectors move each point in two dimensions. Radial spacing is measured 90 mm from the centre. An open hub reduces ink buildup. |
+| Refraction · Adaptive | The mix drives the waves. **Adaptation** shortens the wavelength in dense or sharply changing washes and lengthens it in pale areas. At zero, the wavelength stays fixed and the mix still controls strength. |
+| Refraction · Interference | Two signed colour axes from the painting’s palette generate separate waves. The second wavelength is 74% of the first. The waves reinforce or cancel each other locally. The mix controls their strength and local wavelength. |
+| Refraction · Waves | Changes in the selected colour field launch ripples that spread to nearby lines. **Amplitude** controls the displacement and negative values invert it. **Wavelength** sets the distance between crests. Try 42 mm for tighter folds or 65 mm for broad movement. **Carry** sets the decay distance. Full lets waves keep travelling and interfering. |
+| Refraction · Rays | Parallel lines bend independently as they cross changes in the colour field. Negative **Bending** reverses the response. **Carry** controls how quickly they return to their original heading after a change. Start at 50 mm or select **Full** to keep the new heading until another change. |
 
-### Inspect a drawing
+Displacement with analog noise off and the original Waves and Rays let you switch among the 11 fields without resetting the geometry. Try the same spacing and angle with **Colour vectors** and **Chroma**. Increase the smoothing scale to follow broad washes.
 
-Studio estimates paper colour and grain outside the reserve. It blends the visible sheet’s tonal range with the range in a 12 mm band around the mask. Only analysis uses this stretch. Near-uniform paper stays quiet.
+**Spacing** sets the nominal distance between lines. In Relief, **Angle** rotates the lines. At 0°, lines run horizontally and positive Relief offset moves them down. **Scale** is shared by Analysis, Current, Gravity, Vortex and Orbit. Choose **Fine** for local ripples or **Broad** for larger movements. Height has its own smoothing control. Extension displays the stroke count and ink length without capping either. It discards fragments shorter than 5 mm before rounding.
 
-Open a proposal and choose **Reading** above the sheet. Toggle **Show ink** to isolate a layer, or hold Space outside the controls for the original scan. Zoom and pan stay fixed. Diagnostic layers never enter SVG or G-code.
+**Show reconstruction under ink** lets you compare the pen strokes with the estimated wash in either preview. Only the pen strokes are exported. **Sheet** previews the entire drawing. **Mask** clips the strokes to the active rectangles, allowing for registration and the pen radius. With both masks off, the whole-sheet drawing is the export.
 
-- **Light**, **Edges** and **Direction** show the original scan analysis, including the tape edges. The engine estimates what belongs inside the opening using visible paint outside the mask.
-- **Boundary** shows sampled colours and local directions. Longer ticks mean stronger directional evidence. **Pigment** and **Texture** shade the predicted fields inside the mask. Darker means stronger. **Flow** shows local stroke directions. These fields guide the three brush methods and overlap selection.
-- **Placement** shows where Imprint, Hatching or Undercurrent favours starting marks. Orange dots show accepted entries. **Gestures** shows the main curves before the generator breaks them into groups. **Confidence** shows how strongly nearby directions agree. Change **Take** to see how the pen follows the same structure.
-- **Wash** shows Transcription's own tonal interpolation. Suture has **Show anchors** for its matched-edge analysis.
-- **Overlap** highlights extended stroke ends in orange. Set overlap to zero to compare.
+**Offset** moves the drawing up to 10 mm in either direction before clipping. At 0° positive values move down the page. Rotate the angle to change the direction of the shift. Orbit and Circles always move vertically. The painting and masks stay fixed. Studio remembers a separate offset for each Relief mode, Displacement geometry, Refraction mode, Vortex and Orbit during the drawing session. **Draw this grid** resets the grid offset to match the lab.
+
+**Smart overlap** applies only to the reconstructed reserve and starts at zero. Raise it to allow selected strokes to continue up to 8 mm onto paint. These strokes cross the registration inset and follow the existing curve where the scan shows enough pigment or a matching edge. When strokes compete, Studio favours strong pigment, aligned edges and direct crossings. It shortens weaker extensions, keeps crossings at least 4 mm apart and skips extensions that converge on another one. **Highlight ends on paint** shows the extensions in orange. Hiding the highlight keeps the strokes in the export. Set Smart overlap back to zero to keep all ink inside the inset.
+
+Choose **Plot mask**, **Plot both masks** or **Plot sheet** to review the estimated time, simulate the route and export SVG or G-code. Test the registration on scrap paper first.
 
 ## Intervention
 
@@ -57,7 +103,7 @@ Counterweight, Tension, Moiré, Loom and Membranes respond to an intervention fi
 - **Negative space reach:** how far the field fades into bare paper. Default 32 mm.
 - Turn the field off to see the generator's original response on the same take.
 
-## Drawing budget
+## Intervention drawing budget
 
 Under **Refine → Pen**, set **Drawing budget (mm)** for pen-down distance and **Maximum strokes** for the number of separate paths. All eight generators default to 8,000 mm and 150 strokes. These settings are upper limits. Pen-up travel is measured separately in Plot.
 

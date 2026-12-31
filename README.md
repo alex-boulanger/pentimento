@@ -26,7 +26,7 @@ Pentimento is a desktop studio for pen plotters. You paint a sheet, scan it, and
 
 ## Run it
 
-Pentimento is an early version: there is no download yet, and nothing is saved between sessions.
+Pentimento is an early version distributed as source. Projects last for one session. Extension’s [LaMa reconstruction](docs/GUIDE.md#local-reconstruction) downloads a 208 MB model on first use and caches it for offline use.
 
 You need Node.js 24, pnpm 11, Rust and [uv](https://docs.astral.sh/uv/). From the repository root:
 
@@ -42,7 +42,7 @@ Check [alignment and scale on scrap paper](docs/GUIDE.md#ly-drawbot) before plot
 
 ## Extension
 
-In Studio, choose **Drop a scan → Extension** to position a rectangular mask and compare five drawing proposals, refine their overlap with the paint and export the selected take. See the [mask controls](docs/GUIDE.md#extension).
+In Studio, choose **Drop a scan → Extension** to draw on an existing wash, fill a blank reserve with local LaMa reconstruction, or combine both. Disable both masks to plot the whole scan. Compare Relief, Vortex, Orbit, Displacement and Refraction. Preview optional overlap onto paint before exporting the masked drawing. See the [mask controls](docs/GUIDE.md#extension).
 
 Run `pnpm suture` to open a standalone [tape-strip comparison](docs/SUTURE.md). Try the synthetic study or open a local scan to compare two ways of continuing a painted gesture across a reserved strip.
 

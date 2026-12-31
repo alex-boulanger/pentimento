@@ -8,7 +8,7 @@ target = subprocess.check_output(["rustc", "--print", "host-tuple"], text=True).
 build = studio / "target" / "vision"
 build.mkdir(parents=True, exist_ok=True)
 subprocess.run([
-    sys.executable, "-m", "PyInstaller", "--onefile", "--noconfirm",
+    sys.executable, "-m", "PyInstaller", "--onefile", "--noconfirm", "--collect-binaries", "onnxruntime",
     "--name", f"pentimento-vision-{target}",
     "--distpath", studio / "binaries", "--specpath", build, "--workpath", build,
     Path(__file__).with_name("main.py"),

@@ -112,6 +112,7 @@ export function drawExtension(
           x: start.x + (end.x - start.x) * base + h * (s * start.dx + t * end.dx),
           y: start.y + (end.y - start.y) * base + h * (s * start.dy + t * end.dy),
         }
+        p = analysis.follow(p, t, start, end)
       } else {
         const delta = at(free).angle - theta
         theta += (0.1 * bend * Math.atan2(Math.sin(2 * delta), Math.cos(2 * delta))) / 2
@@ -358,10 +359,17 @@ export function sutureGestures(analysis: ExtensionAnalysis, options: SutureOptio
         s = 1 - t,
         base = t * t * (3 - 2 * t),
         h = handle * s * t
-      guide.push({
-        x: start.x + (end.x - start.x) * base + h * (s * start.dx + t * end.dx),
-        y: start.y + (end.y - start.y) * base + h * (s * start.dy + t * end.dy),
-      })
+      guide.push(
+        analysis.follow(
+          {
+            x: start.x + (end.x - start.x) * base + h * (s * start.dx + t * end.dx),
+            y: start.y + (end.y - start.y) * base + h * (s * start.dy + t * end.dy),
+          },
+          t,
+          start,
+          end,
+        ),
+      )
     }
     if (guide.some(blocked)) continue
     const count = Math.min(density, 1 + Math.floor(bundle / 0.65))

@@ -16,7 +16,13 @@ import {
 
 const mask = { x: 105, y: 148.5, length: 118, width: 40, angle: -24 }
 const frame = stripFrame(reserveStrip(mask))
-function painting(hidden = 255, blank = false, fade = 1, grain = 0) {
+function painting(
+  hidden = 255,
+  blank = false,
+  fade = 1,
+  grain = 0,
+  prediction?: Parameters<typeof analyzeExtension>[2],
+) {
   const width = 630,
     height = 891,
     data = new Uint8ClampedArray(width * height * 4)
@@ -36,7 +42,7 @@ function painting(hidden = 255, blank = false, fade = 1, grain = 0) {
         : [255 - ink * 0.7, 255 - ink, 255 - ink * 0.5]
       data.set([...rgb, 255], n)
     }
-  return analyzeExtension({ width, height, data }, mask)
+  return analyzeExtension({ width, height, data }, mask, prediction)
 }
 const scan = painting(),
   changed = painting(0),
@@ -137,4 +143,23 @@ test('all-edge Suture connects supported painted ends, including faded washes', 
     }
   }
   expect(sutureGestures(changed, options).job!.gcode).toEqual(sutureGestures(scan, options).job!.gcode)
+})
+
+test('LaMa guides interior ink while preserving observed arrivals and plot bounds', () => {
+  const width = 210,
+    height = 297,
+    data = new Uint8ClampedArray(width * height * 4).fill(255)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if (x > 100 && frame.contains(x, y)) data.set([115, 80, 130, 255], 4 * (y * width + x))
+    }
+  const guided = painting(255, false, 1, 0, { width, height, data })
+  expect(guided.arrivals).toEqual(scan.arrivals)
+  expect(guided.reconstructed(0, 0)).toBeUndefined()
+  expect(guided.at({ x: 110, y: 148 }).tone).toBeGreaterThan(guided.at({ x: 90, y: 148 }).tone)
+  const job = drawExtension(guided, 'Hatching', 0.5, 1)!
+  expect(job.gcode).not.toEqual(drawExtension(scan, 'Hatching', 0.5, 1)?.gcode)
+  expect(job.paths.some(outside)).toBe(false)
+  expect(job.paths.length).toBeLessThanOrEqual(150)
+  expect(job.ink).toBeLessThanOrEqual(8000)
 })

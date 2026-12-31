@@ -52,25 +52,246 @@ async function run() {
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y)
       assert.notEqual(await field('Length').inputValue(), '140')
       await button('Use mask').click()
-      await button('Refine Imprint').waitFor()
-      await screenshot('proposals-0' + (i + 1))
-      console.log(i + 1, await page.locator('article p').allTextContents())
-      if (i === 2 || i === 5) {
-        await button('Refine Imprint').click()
-        for (const layer of [
-          'Placement',
-          'Pigment',
-          'Texture',
-          'Gestures',
-          'Confidence',
-          'Flow',
-          'Overlap',
-        ]) {
-          await page.getByRole('combobox', { name: 'Reading' }).selectOption(layer)
-          await page.getByLabel(layer + ' layer').waitFor()
-          await screenshot(layer + '-0' + (i + 1))
+      await button('Relief').waitFor()
+      assert.equal(await button('Relief').getAttribute('aria-pressed'), 'true')
+      assert.equal(await button('Classical').count(), 0)
+      await button('Analysis').click()
+      const read = async (label) => {
+        const canvas = page.locator('canvas[aria-label="' + label + ' study"]')
+        await canvas.waitFor()
+        await page.waitForFunction((node) => node.width === 543, await canvas.elementHandle())
+        await page.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        )
+        return canvas.evaluate((node) => node.toDataURL())
+      }
+      const edges = await read('Edges')
+      await screenshot('edges-0' + (i + 1))
+      await button('Fine').click()
+      await page.waitForFunction(
+        (before) => document.querySelector('.perception-plane canvas').toDataURL() !== before,
+        edges,
+      )
+      await screenshot('fine-0' + (i + 1))
+      await button('Broad').click()
+      await screenshot('broad-0' + (i + 1))
+      await button('Medium').click()
+      for (const layer of ['Persistent', 'Colour', 'Lightness', 'Ridges', 'Direction', 'Intensity']) {
+        await button(layer).click()
+        assert.ok(edges !== (await read(layer)))
+        await screenshot(layer.toLowerCase() + '-0' + (i + 1))
+      }
+      await button('Edges').click()
+      await page.getByRole('group', { name: 'Display' }).getByRole('button', { name: 'Mask' }).click()
+      assert.ok(
+        await page.locator('.perception-plane').evaluate((el) => el.style.clipPath.startsWith('polygon')),
+      )
+      await screenshot('mask-0' + (i + 1))
+      await button('Overlay').click()
+      await field('Sensitivity').press('PageUp')
+      await screenshot('overlay-0' + (i + 1))
+      await button('Original').click()
+      await page.locator('.perception-plane').waitFor({ state: 'detached' })
+      await button('Reconstruction').click()
+      await page.locator('canvas[aria-label="Reconstructed painting"]').waitFor()
+      await screenshot('reconstruction-0' + (i + 1))
+      await button('Reset').click()
+      await page.waitForFunction(
+        (before) => document.querySelector('.perception-plane canvas').toDataURL() === before,
+        edges,
+      )
+      await button('Colour lab').click()
+      const grid = page.getByLabel('Deformed grid')
+      await grid.waitFor()
+      await screenshot('vectors-0' + (i + 1))
+      const first = await grid.innerHTML()
+      await button('Palette vectors').click()
+      assert.notEqual(await grid.innerHTML(), first)
+      await screenshot('palette-0' + (i + 1))
+      await button('Field').click()
+      for (const name of [
+        'Lightness',
+        'Chroma',
+        'Axis a',
+        'Axis b',
+        'Palette 1',
+        'Palette 2',
+        'Colour distance',
+        'Local contrast',
+        'Structure',
+        'Colour vectors',
+        'Palette vectors',
+      ]) {
+        await button(name).click()
+        await page.locator('canvas[aria-label="' + name + ' field"]').waitFor()
+        await screenshot(name.toLowerCase().replace(' ', '-') + '-0' + (i + 1))
+      }
+      await button('Grid').click()
+      await grid.waitFor()
+      await page.getByLabel('Inside mask only').check()
+      await screenshot('grid-0' + (i + 1))
+      await button('Draw this grid').click()
+      const pen = page.locator('svg[aria-label="Pen drawing"]')
+      const selectField = page.getByRole('combobox', { name: 'Colour field' })
+      const geometry = page.getByRole('combobox', { name: 'Geometry' })
+      await pen.waitFor()
+      assert.equal(await geometry.inputValue(), 'Grid')
+      assert.equal(await selectField.inputValue(), 'Palette vectors')
+      assert.equal(await field('Spacing').inputValue(), '5')
+      await screenshot('lab-grid-0' + (i + 1))
+      await selectField.selectOption('Colour vectors')
+      await pen.waitFor()
+      await button('Analysis').click()
+      await button('Readings').click()
+      await button('Drawing').click()
+      for (const method of ['Relief', 'Vortex', 'Orbit', 'Displacement', 'Refraction']) {
+        await button(method).click()
+        const status = page.locator('.dock [role="status"]')
+        await page.waitForFunction(
+          () => !document.querySelector('.dock [role="status"]').textContent.includes('Drawing…'),
+        )
+        const info = await status.textContent()
+        console.log(i + 1, method, info)
+        assert.match(info, /^\d+ strokes ·/)
+        await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+        await screenshot(method + '-0' + (i + 1))
+        await button('Sheet').click()
+        await screenshot(method + '-sheet-0' + (i + 1))
+        const underlay = page.getByLabel('Show reconstruction under ink')
+        await underlay.check()
+        await page.locator('canvas[aria-label="Reconstructed painting"]').waitFor()
+        await screenshot(method + '-wash-0' + (i + 1))
+        await underlay.uncheck()
+        await button('View mask').click()
+        if (i === 0 && method === 'Relief') {
+          for (const label of ['Height', 'Horizontal shift', 'Smoothing']) {
+            const slider = field(label)
+            const previous = await slider.inputValue()
+            await slider.press(label === 'Height' ? 'Home' : 'End')
+            await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+            assert.notEqual(await slider.inputValue(), previous)
+            await slider.fill(previous)
+            await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+          }
+        }
+        if (i === 0 && method === 'Relief') {
+          for (const variant of ['Current', 'Gravity', 'Height']) {
+            await button(variant).click()
+            await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+          }
+        }
+        if (method === 'Displacement') {
+          for (const shape of ['Parallel', 'Circles', 'Radial', 'Spiral', 'Grid']) {
+            await geometry.selectOption(shape)
+            await pen.waitFor()
+            await screenshot(shape + '-0' + (i + 1))
+          }
+          if (i === 0) {
+            await geometry.selectOption('Spiral')
+            await field('Spacing').press('ArrowLeft')
+            await selectField.selectOption('Chroma')
+            await pen.waitFor()
+            assert.equal(await geometry.inputValue(), 'Spiral')
+            assert.equal(await field('Spacing').inputValue(), '4.9')
+            await selectField.selectOption('Colour vectors')
+            await pen.waitFor()
+          }
+        }
+        if (method === 'Refraction') {
+          assert.equal(await button('Adaptive').getAttribute('aria-pressed'), 'true')
+          await button('Inspect mix').click()
+          await page.getByLabel('Analog noise study').waitFor()
+          await screenshot('mix-0' + (i + 1))
+          if (!i) {
+            for (const layer of ['Macro', 'Medium', 'Micro', 'Mix']) await button(layer).click()
+            await field('Micro').fill('45')
+          }
+          await button('Draw adaptive waves').click()
+          await pen.waitFor()
+          if (!i) {
+            assert.equal(await field('Micro').inputValue(), '45')
+            await button('Reset mix').click()
+            await pen.waitFor()
+          }
+          for (const variant of ['Interference', 'Waves']) {
+            await button(variant).click()
+            await pen.waitFor()
+            await screenshot(variant + '-0' + (i + 1))
+            await button('Sheet').click()
+            await screenshot(variant + '-sheet-0' + (i + 1))
+            await button('View mask').click()
+          }
+          await button('Rays').click()
+          await pen.waitFor()
+          await screenshot('rays-0' + (i + 1))
+          await button('Waves').click()
+          await field('Wavelength').fill('65')
+          await pen.waitFor()
+          await screenshot('long-0' + (i + 1))
+          await field('Wavelength').fill('42')
+          await field('Carry').press('End')
+          await pen.waitFor()
+          await screenshot('full-carry-0' + (i + 1))
+          await field('Carry').fill('50')
+          await button('Adaptive').click()
+          await pen.waitFor()
+        }
+        if (!i) {
+          assert.equal(await field('Offset').inputValue(), '0')
+          await field('Offset').fill('2')
+          await pen.waitFor()
+          await screenshot('shift-' + method)
+        }
+        if (method === 'Orbit' || !i || method === 'Refraction') {
+          assert.equal(await field('Smart overlap').inputValue(), '0')
+          await field('Smart overlap').press('End')
+          await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+          await screenshot('overlap-' + method + '-0' + (i + 1))
+          await page.getByLabel(/Highlight ends/).uncheck()
+          if (method !== 'Refraction') await field('Smart overlap').press('Home')
+          await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+        }
+        if (i === 0) {
+          assert.equal(await field('Ink budget').count(), 0)
+          assert.equal(await page.getByRole('group', { name: 'Viewing distance' }).count(), 0)
+          await button('Plot mask').click()
+          for (const format of ['SVG', 'G-code']) {
+            await button('Export ' + format).click()
+            const save = await page.evaluate(() => window.pentimento.saved.at(-1))
+            assert.equal(save.name, 'pentimento-lama-' + method.toLowerCase())
+            assert.match(save.content, format === 'SVG' ? /<polyline/ : /M3 S1000/)
+          }
+          await button('Back').click()
         }
       }
+      if (i === 0) {
+        await button('Waves').click()
+        assert.equal(await field('Offset').inputValue(), '0')
+        await button('Adaptive').click()
+        assert.equal(await field('Offset').inputValue(), '2')
+        await button('Edit mask').click()
+        await page.getByLabel('Draw on paint').check()
+        await screenshot('two-areas')
+        await button('Use both masks').click()
+        await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+        await screenshot('two-plots')
+        await button('Analysis').click()
+        await button('Colour lab').click()
+        await page.getByLabel('Deformed grid').waitFor()
+        await page.getByLabel('Inside mask only').check()
+        await screenshot('two-grids')
+        await button('Edit mask').click()
+        await page.getByLabel('Reconstruct blank area').uncheck()
+        await button('Use mask').click()
+        await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+        await screenshot('paint-only')
+        await button('Edit mask').click()
+        await page.getByLabel('Draw on paint').uncheck()
+        await button('Use whole sheet').click()
+        await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+        await screenshot('whole-scan')
+      }
+      console.log('Extension', i + 1, 'passed')
     }
     assert.deepEqual(errors, [])
     return
@@ -96,6 +317,7 @@ async function run() {
   const scan = { name: 'reserve.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }
   await page.getByText('Drop a scan').click()
   await page.getByRole('dialog').waitFor()
+  await page.getByText('AI', { exact: true }).waitFor()
   await screenshot('choose')
   await page.keyboard.press('Escape')
   await page.getByText('Drop a scan').click()
@@ -133,112 +355,90 @@ async function run() {
   assert.ok(Math.abs(+(await field('Length').inputValue()) - 148) < 1)
   assert.ok(Math.abs(+(await field('Width').inputValue()) - 82) < 1)
   await screenshot('selected')
-  await button('Use mask').click()
-  await button('Refine Imprint').waitFor()
-  assert.equal(await page.locator('.extension-cards article').count(), 5)
-  await button('Keep Imprint').click()
-  await button('Redraw all').click()
-  const take = (name) => button('Refine ' + name).getAttribute('data-take')
-  assert.equal(await take('Imprint'), '1')
-  assert.equal(await take('Hatching'), '2')
-  await button('Original').click()
-  await button('Sheet').click()
-  await button('Detail').click()
-  await button('Original').click()
-  for (const name of ['Imprint', 'Hatching', 'Undercurrent']) {
-    await button('Refine ' + name).click()
-    if (name === 'Imprint') {
-      async function exportCurrent() {
-        await page.locator('.dock .primary').click()
-        await button('Export SVG').click()
-        const content = await page.evaluate(() => window.pentimento.saved.at(-1).content)
-        await button('Back').click()
-        return content
+  if (process.env.LAMA_FIRST_USE) {
+    await button('Use mask').click()
+    await button('Download LaMa').waitFor()
+    await screenshot('lama-first-use')
+    await button('Cancel').click()
+    await button('Use mask').click()
+    await button('Download LaMa').click()
+    await page.getByLabel('Model download').waitFor()
+    await screenshot('lama-downloading')
+    await button('Cancel').click()
+    await button('Use mask').waitFor()
+    assert.ok(Math.abs(+(await field('Length').inputValue()) - 148) < 1)
+  } else {
+    // Keep the default smoke test offline. The six scans exercise real inference.
+    let runs = 0,
+      checks = 0
+    await page.route('**/__vision', async (route) => {
+      const { lama } = JSON.parse(route.request().headers()['x-settings'])
+      if (lama === 'check') checks++
+      if (lama === 'check') return route.fulfill({ json: { phase: 'ready', total: 0 } })
+      if (lama === 'run') {
+        runs++
+        return route.fulfill({ body: Buffer.alloc(543 * 768 * 4, 160) })
       }
-      const baseline = await exportCurrent()
-      const reading = page.getByRole('combobox', { name: 'Reading' })
-      for (const layer of [
-        'Light',
-        'Edges',
-        'Direction',
-        'Boundary',
-        'Placement',
-        'Gestures',
-        'Confidence',
-        'Pigment',
-        'Texture',
-        'Flow',
-        'Overlap',
-      ]) {
-        await reading.selectOption(layer)
-        if (!['Light', 'Edges', 'Direction'].includes(layer))
-          await page.getByLabel(layer + ' layer').waitFor()
-        if (layer === 'Flow') await screenshot('extension-flow')
-      }
-      await page.getByLabel('Show ink').uncheck()
-      await screenshot('extension-overlap')
-      assert.equal(await exportCurrent(), baseline)
-      await page.getByLabel('Show ink').check()
-      await reading.selectOption('Artwork')
-      await field('Variation').press('Home')
-      const exact = await exportCurrent()
-      await field('Take').press('ArrowRight')
-      assert.equal(await exportCurrent(), exact)
-      assert.notEqual(exact, baseline)
-    }
-    assert.equal(await field('Overlap (mm)').inputValue(), '2')
-    await field('Overlap (mm)').press('Home')
-    await page.locator('.dock .primary').click()
-    await button('Export SVG').click()
-    assert.equal(
-      await page.evaluate(() => window.pentimento.saved.at(-1).name),
-      'pentimento-' + name.toLowerCase(),
-    )
+      await route.continue()
+    })
+    const restore = page.getByLabel('Reconstruct blank area')
+    const ink = page.getByLabel('Draw on paint')
+    await restore.uncheck()
+    await button('Use whole sheet').click()
+    await button('Plot sheet').click()
+    await button('Export G-code').click()
+    assert.equal(await page.evaluate(() => window.pentimento.saved.at(-1).name), 'pentimento-scan-relief')
     await button('Back').click()
-    assert.equal(await field('Overlap (mm)').inputValue(), '0')
-    await button('← All proposals').click()
+    await button('Edit mask').click()
+    await ink.check()
+    await drag('[data-action=move]', 5, 10)
+    const paintX = await field('X').inputValue()
+    await button('Use mask').click()
+    await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+    await screenshot('paint-only')
+    assert.equal(await button('Reconstruction').count(), 0)
+    assert.equal(await field('Smart overlap').count(), 0)
+    assert.equal(checks, 0)
+    assert.equal(runs, 0)
+    await button('Edit mask').click()
+    await restore.check()
+    await button('Edit paint').click()
+    assert.equal(await field('X').inputValue(), paintX)
+    await screenshot('both')
+    await button('Use both masks').click()
+    await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+    await screenshot('both-drawing')
+    await button('Plot both masks').click()
+    await button('Export SVG').click()
+    await button('Back').click()
+    await button('Edit mask').click()
+    await ink.uncheck()
+    await button('Use mask').click()
+    await button('Relief').waitFor()
+    await button('Reconstruction').click()
+    await page.locator('canvas[aria-label="Reconstructed painting"]').waitFor()
+    await button('Edit mask').click()
+    await button('Use mask').click()
+    await button('Relief').waitFor()
+    assert.equal(runs, 1)
+    await button('Edit mask').click()
+    await field('Length').press('ArrowLeft')
+    await button('Use mask').click()
+    await button('Relief').waitFor()
+    assert.equal(runs, 2)
+    assert.equal(await field('Ink budget').count(), 0)
+    assert.equal(await page.getByRole('group', { name: 'Viewing distance' }).count(), 0)
+    await button('Relief').click()
+    assert.equal(await field('Offset').inputValue(), '0')
+    await field('Offset').press('ArrowLeft')
+    assert.equal(await field('Offset').inputValue(), '-0.1')
+    await page.locator('svg[aria-label="Pen drawing"]').waitFor()
+    await button('Plot mask').click()
+    await button('Export G-code').click()
+    const saved = await page.evaluate(() => window.pentimento.saved.at(-1))
+    assert.equal(saved.name, 'pentimento-lama-relief')
+    assert.match(saved.content, /M3 S1000/)
   }
-  await button('Refine Transcription').click()
-  await page.getByRole('combobox', { name: 'Reading' }).selectOption('Wash')
-  await page.getByLabel('Wash layer').waitFor()
-  await screenshot('transcription')
-  console.log(await page.locator('.dock-facts').innerText())
-  await page.locator('.dock .primary').click()
-  await button('Export G-code').click()
-  assert.equal(await page.evaluate(() => window.pentimento.saved.at(-1).name), 'pentimento-transcription')
-  await button('Back').click()
-  await button('← All proposals').click()
-  await button('Refine Suture').click()
-  assert.equal(await button('All edges').getAttribute('aria-pressed'), 'true')
-  await page.getByLabel('Show anchors').check()
-  await screenshot('all-edges')
-  await page.locator('.dock .primary').click()
-  await button('Export G-code').click()
-  assert.equal(await page.evaluate(() => window.pentimento.saved.at(-1).name), 'pentimento-suture-gestures')
-  await button('Back').click()
-  await button('Whole sheet').click()
-  await screenshot('suture')
-  await button('Along length').click()
-  assert.equal(await button('Along length').getAttribute('aria-pressed'), 'true')
-  await screenshot('along')
-  await button('Across width').click()
-  await page.locator('.dock .primary').click()
-  await button('Export G-code').click()
-  const saved = await page.evaluate(() => window.pentimento.saved.at(-1))
-  assert.equal(saved.name, 'pentimento-suture-global')
-  assert.match(saved.content, /M3 S1000/)
-  await button('Back').click()
-  await button('Edit mask').click()
-  assert.ok(Math.abs(+(await field('Length').inputValue()) - 148) < 1)
-  await page.evaluate(async (base64) => {
-    const bytes = await (await fetch('data:image/png;base64,' + base64)).blob()
-    const dataTransfer = new DataTransfer()
-    dataTransfer.items.add(new File([bytes], 'dropped.png', { type: 'image/png' }))
-    document.querySelector('.studio').dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true }))
-  }, png)
-  await page.getByRole('dialog').getByText('dropped.png').waitFor()
-  await page.getByRole('button', { name: /^Intervention/ }).click()
-  await page.locator('.scan-stage a.primary').waitFor()
   assert.deepEqual(errors, [])
-  console.log('Desktop generation choice, mask editing, Suture and export passed')
+  console.log('Extension flow passed')
 }

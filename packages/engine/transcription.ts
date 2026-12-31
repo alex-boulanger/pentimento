@@ -26,7 +26,7 @@ function fit(rows: Float64Array[], values: number[]) {
   return values
 }
 
-export function inferWash(scan: Scan, mask: Reserve, allowance: number, reach: number, settings = sutureSettings, pigment?: (p:Point)=>number) {
+export function inferWash(scan: Scan, mask: Reserve, allowance: number, reach: number, settings = sutureSettings, pigment?: (p:Point)=>number, reconstructed?: (x:number,y:number)=> number | undefined) {
   const { pen } = settings
   const { width, height, data } = scan
   if (![...Object.values(mask), allowance, reach].every(Number.isFinite) ||
@@ -102,6 +102,14 @@ export function inferWash(scan: Scan, mask: Reserve, allowance: number, reach: n
     for (let j = 0; j < samples.length; j++) {
       const q = samples[j]
       value += weights[j]*kernel(u-q.u,v-q.v)
+    }
+    if (reconstructed) {
+      const p=frame.point(u,v)
+      const fill=reconstructed(p.x,p.y)
+      if(fill!==undefined) {
+        const blend=0.85*Math.min(1,(a-Math.abs(u))/5,(b-Math.abs(v))/5)
+        value=value*(1-blend)+100*fill*blend
+      }
     }
     field[i] = value
   }
